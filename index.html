@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual Labs for Mechanical Engineering</title>
+<meta name="description" content="238 interactive experiments for undergraduate mechanical engineering, starting with Heat Transfer.">
+<meta name="claude:search" content="238 interactive experiments for undergraduate mechanical engineering, starting with Heat Transfer. Students open a subject, choose an experiment, run an animated simulated apparatus, record readings and check their results, like an online laboratory manual.">
+<link rel="stylesheet" href="assets/vlab.css">
+<style>
+.hero{background:linear-gradient(120deg,#431407,#9a3412 55%,#ea580c);color:#fff;padding:34px 18px 28px}
+.hero .in{max-width:1180px;margin:0 auto} .hero .crumb a{color:#fff} .hero .crumb{font-size:13px;opacity:.9;margin-bottom:6px}
+.hero h1{margin:0 0 6px;font-size:30px;line-height:1.15} .hero p{margin:4px 0;max-width:780px;opacity:.95}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px} .stats div{background:rgba(255,255,255,.14);border-radius:10px;padding:8px 14px} .stats b{font-size:20px;display:block}
+.search{width:100%;padding:11px 14px;border-radius:10px;border:1px solid #cbd5e1;font:16px system-ui,sans-serif;margin:4px 0 14px}
+.unit h2{font-size:17px;color:#7c2d12;margin:22px 0 10px;border-bottom:2px solid #fed7aa;padding-bottom:4px}
+.labs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px}
+a.lab,div.lab{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;text-decoration:none;color:var(--ink);transition:.15s}
+a.lab:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(194,65,12,.12);transform:translateY(-1px)}
+.lab .no{flex:0 0 38px;height:38px;border-radius:50%;background:#ffedd5;color:#9a3412;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lab .tx{display:flex;flex-direction:column;gap:4px} .lab small{color:var(--muted);font-size:13px;line-height:1.4}
+.lab em{font-style:normal;font-size:11px;background:#dcfce7;color:#166534;border-radius:999px;padding:1px 8px;align-self:flex-start}
+div.lab{opacity:.6} div.lab em{background:#f1f5f9;color:#475569}
+.hidden{display:none!important}
+</style>
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<div class="hero"><div class="in">
+<h1>Virtual Labs for Mechanical Engineering</h1>
+<p>Interactive, simulation-based laboratory experiments for undergraduate mechanical engineering courses. Every experiment runs in the browser, on a phone or a lab PC, with no installation.</p>
+<div class="stats"><div><b>17</b>subjects live</div><div><b>238</b>experiments</div><div><b id="visits">…</b>total visits</div></div>
+</div></div>
+<div class="wrap">
+<section class="unit"><h2>Subjects</h2><div class="labs"><a class="lab" href="heat-transfer/index.html"><span class="no">39</span><span class="tx"><b>Heat Transfer</b><em>39 experiments</em><small>Conduction, fins, transient conduction, convection, boiling, radiation and heat exchangers.</small></span></a><a class="lab" href="fluid-mechanics/index.html"><span class="no">26</span><span class="tx"><b>Fluid Mechanics</b><em>26 experiments</em><small>Fluid properties, statics, flow measurement, pipe flow, external flow, open channels and hydraulic machines.</small></span></a><a class="lab" href="thermodynamics/index.html"><span class="no">21</span><span class="tx"><b>Thermodynamics</b><em>21 experiments</em><small>Properties of pure substances, first and second laws, cycles, IC engines and refrigeration.</small></span></a><a class="lab" href="machines-mechanisms/index.html"><span class="no">20</span><span class="tx"><b>Machines and Mechanisms</b><em>20 experiments</em><small>Linkages, cams, gears and gear trains, governors, gyroscopes, balancing and vibration.</small></span></a><a class="lab" href="mechanics-for-engineers/index.html"><span class="no">17</span><span class="tx"><b>Mechanics for Engineers</b><em>17 experiments</em><small>Statics, friction, trusses, centroids, moments of inertia and dynamics of particles and rigid bodies.</small></span></a><a class="lab" href="strength-of-materials/index.html"><span class="no">14</span><span class="tx"><b>Strength of Materials</b><em>14 experiments</em><small>Tension, compression, torsion, bending, deflection, buckling, springs, hardness, impact and stress transformation.</small></span></a><a class="lab" href="operations-research/index.html"><span class="no">12</span><span class="tx"><b>Operations Research</b><em>12 experiments</em><small>Linear programming, simplex, transportation, assignment, queueing, inventory, project scheduling and game theory.</small></span></a><a class="lab" href="metrology/index.html"><span class="no">13</span><span class="tx"><b>Metrology and Measurements</b><em>13 experiments</em><small>Linear and angular measurement, gauges, surface finish, transducers and measurement errors.</small></span></a><a class="lab" href="material-science/index.html"><span class="no">11</span><span class="tx"><b>Material Science</b><em>11 experiments</em><small>Crystal structures, phase diagrams, heat treatment, microstructure, creep and fatigue.</small></span></a><a class="lab" href="manufacturing/index.html"><span class="no">10</span><span class="tx"><b>Manufacturing Processes</b><em>10 experiments</em><small>Metal cutting, tool life, casting, welding, forming and sheet-metal operations.</small></span></a><a class="lab" href="control-mechatronics/index.html"><span class="no">10</span><span class="tx"><b>Control Systems and Mechatronics</b><em>10 experiments</em><small>Time and frequency response, PID control, stability, sensors and actuators.</small></span></a><a class="lab" href="renewable-energy/index.html"><span class="no">8</span><span class="tx"><b>Renewable Energy and Power Plants</b><em>8 experiments</em><small>Solar PV and thermal, wind, biogas, boilers and power-plant performance.</small></span></a><a class="lab" href="refrigeration-ac/index.html"><span class="no">7</span><span class="tx"><b>Refrigeration and Air Conditioning</b><em>7 experiments</em><small>Refrigeration cycles, heat pumps, cooling load, air-conditioning plants and cold storage.</small></span></a><a class="lab" href="turbomachinery/index.html"><span class="no">7</span><span class="tx"><b>Turbomachinery</b><em>7 experiments</em><small>Velocity triangles, turbines, pumps, fans, compressors and cavitation.</small></span></a><a class="lab" href="automobile/index.html"><span class="no">7</span><span class="tx"><b>Automobile Engineering</b><em>7 experiments</em><small>Vehicle performance, transmission, brakes, clutch, steering and suspension.</small></span></a><a class="lab" href="numerical-fea/index.html"><span class="no">8</span><span class="tx"><b>Numerical Methods and FEA</b><em>8 experiments</em><small>Root finding, ODE solvers, finite differences, stability, and finite-element analysis of bars, trusses and beams.</small></span></a><a class="lab" href="robotic-system-design/index.html"><span class="no">8</span><span class="tx"><b>Robotic System Design</b><em>8 experiments</em><small>Kinematics, inverse kinematics, workspace, trajectory planning and PID control of manipulators.</small></span></a></div></section>
+<footer>Virtual Labs for Mechanical Engineering · visit statistics by GoatCounter (no cookies, no personal data)</footer>
+</div>
+<script>
+fetch('https://krsourav678.goatcounter.com/counter/TOTAL.json')
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(d => { document.getElementById('visits').textContent = d.count; })
+  .catch(() => { document.getElementById('visits').parentElement.style.display = 'none'; });
+</script>
+</body></html>

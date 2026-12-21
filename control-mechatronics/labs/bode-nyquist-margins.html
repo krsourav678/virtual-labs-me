@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frequency Response: Bode Plot, Nyquist Plot and Stability Margins — Control Systems and Mechatronics Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Control Systems and Mechatronics";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "bode-nyquist-margins", no: "6", title: "Frequency Response: Bode Plot, Nyquist Plot and Stability Margins", unit: "Unit 3 · Stability",
+  blurb: "Sweep a sine wave through a system and measure the output amplitude and phase. Build the Bode plot, read the gain and phase margins, and see them on the Nyquist plot.",
+  aim: "To obtain the <b>frequency response</b> of a system experimentally, draw its <b>Bode</b> and <b>Nyquist</b> plots, and determine the <b>gain margin</b> and <b>phase margin</b>.",
+  theory: `<div class="eq">Gain (dB) = 20 log₁₀|G(jω)|, &nbsp; phase = ∠G(jω)</div>
+  <div class="eq">Gain crossover ω<sub>gc</sub>: |G| = 1 (0 dB); phase margin PM = 180° + ∠G(jω<sub>gc</sub>)</div>
+  <div class="eq">Phase crossover ω<sub>pc</sub>: ∠G = −180°; gain margin GM = −20 log₁₀|G(jω<sub>pc</sub>)| dB</div>
+  <p>The closed loop is stable if both margins are positive (for a minimum-phase system). Typical design: PM 45–60°, GM ≥ 6 dB.</p>`,
+  procedure: ["Choose the system and gain. Apply a sine input at a frequency and record the output amplitude ratio and phase lag.", "Repeat over 0.01–100 rad/s and plot the Bode diagram.", "Read the gain and phase crossover frequencies and the margins.", "Change K and see how the margins change."],
+  params: [{ id: "g", label: "Open-loop G(s)", type: "select", options: [["a", "K/[s(s+1)(s+3)]"], ["b", "K/[s(0.5s+1)(0.1s+1)]"], ["c", "K e^(−0.5s)/(s+1)"], ["d", "K/(s+1)³"]], value: "a" }, { id: "K", label: "Gain K", min: 0.1, max: 30, step: 0.1, value: 4 }, { id: "w", label: "Test frequency ω", unit: "rad/s", min: 0.01, max: 100, step: 0.01, value: 1 }],
+  Gj(S, w) { const K = S.p.K, c = (re, im) => ({ re, im }), mul = (a, b) => c(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re), inv = a => { const m = a.re * a.re + a.im * a.im; return c(a.re / m, -a.im / m); }; let z;
+    if (S.p.g === "a") z = inv(mul(mul(c(0, w), c(1, w)), c(3, w))); else if (S.p.g === "b") z = inv(mul(mul(c(0, w), c(1, 0.5 * w)), c(1, 0.1 * w))); else if (S.p.g === "c") z = mul(c(Math.cos(-0.5 * w), Math.sin(-0.5 * w)), inv(c(1, w))); else z = inv(mul(mul(c(1, w), c(1, w)), c(1, w)));
+    const mag = K * Math.hypot(z.re, z.im); let ph = Math.atan2(z.im, z.re) * 180 / Math.PI; return { mag, re: K * z.re, im: K * z.im, ph }; },
+  phase(S, w) { // unwrapped phase via continuity from low frequency
+    const N = 400; let prev = null, out; for (let i = 0; i <= N; i++) { const ww = 1e-3 * Math.pow(w / 1e-3, i / N), p = this.Gj(S, ww).ph; if (prev === null) { out = p; } else { let d = p - prev; while (d > 180) d -= 360; while (d < -180) d += 360; out += d; } prev = p; } return out; },
+  compute(S) { const ws = []; for (let k = -2; k <= 2; k += 0.01) ws.push(10 ** k); const B = ws.map(w => [w, 20 * Math.log10(this.Gj(S, w).mag)]), Ph = []; let prev = null, acc = 0; ws.forEach(w => { const p = this.Gj(S, w).ph; if (prev === null) acc = p; else { let d = p - prev; while (d > 180) d -= 360; while (d < -180) d += 360; acc += d; } prev = p; Ph.push([w, acc]); });
+    let wgc = NaN, wpc = NaN; for (let i = 1; i < ws.length; i++) { if (isNaN(wgc) && B[i - 1][1] >= 0 && B[i][1] < 0) wgc = ws[i - 1] * Math.pow(ws[i] / ws[i - 1], B[i - 1][1] / (B[i - 1][1] - B[i][1])); if (isNaN(wpc) && Ph[i - 1][1] > -180 && Ph[i][1] <= -180) wpc = ws[i - 1] * Math.pow(ws[i] / ws[i - 1], (Ph[i - 1][1] + 180) / (Ph[i - 1][1] - Ph[i][1])); }
+    const PM = isNaN(wgc) ? NaN : 180 + this.phase(S, wgc), GM = isNaN(wpc) ? Infinity : -20 * Math.log10(this.Gj(S, wpc).mag), now = this.Gj(S, S.p.w); S.res = { B, Ph, wgc, wpc, PM, GM, now, phNow: this.phase(S, S.p.w) }; },
+  speeds: [0.5, 1, 3], speed: 1,
+  step(S, dt) { S.t += dt; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, x0 = 10, gw = w * 0.5, cy = h / 2, A = q.now.mag, ph = q.phNow * Math.PI / 180, T = 4 * Math.PI / S.p.w; ctx.strokeStyle = "#e5e7eb"; ctx.beginPath(); ctx.moveTo(x0, cy); ctx.lineTo(x0 + gw, cy); ctx.stroke(); const amp = 50, sc = Math.min(1, 1 / Math.max(A, 1));
+    ["#2563eb", "#dc2626"].forEach((c, k) => { ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i <= 200; i++) { const t = (S.t || 0) + i / 200 * T, v = k ? A * sc * Math.sin(S.p.w * t + ph) : sc * Math.sin(S.p.w * t); i ? ctx.lineTo(x0 + gw * i / 200, cy - amp * v) : ctx.moveTo(x0 + gw * i / 200, cy - amp * v); } ctx.stroke(); }); ctx.lineWidth = 1; D.text(ctx, "input (blue), output (red)", x0, 16, { size: 11 });
+    const nx = w * 0.8, ny = h / 2, ns = Math.min(w * 0.17, h * 0.4) / 2.5; ctx.strokeStyle = "#cbd5e1"; ctx.beginPath(); ctx.moveTo(nx - 2.6 * ns, ny); ctx.lineTo(nx + 1.2 * ns, ny); ctx.moveTo(nx, ny - 2.5 * ns); ctx.lineTo(nx, ny + 2.5 * ns); ctx.stroke(); ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(nx - ns, ny, 4, 0, 7); ctx.fill(); D.text(ctx, "−1", nx - ns - 8, ny + 12, { size: 10 });
+    ctx.strokeStyle = "#1d4ed8"; ctx.lineWidth = 1.6; ctx.beginPath(); let started = false; for (let k = -1.5; k <= 2; k += 0.005) { const g = this.Gj(S, 10 ** k); if (Math.hypot(g.re, g.im) > 2.5) continue; const X = nx + g.re * ns, Y = ny - g.im * ns; started ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); started = true; } ctx.stroke(); ctx.lineWidth = 1; D.text(ctx, "Nyquist (ω > 0)", nx - 2.5 * ns, ny - 2.4 * ns, { size: 10.5 }); },
+  canvasH: 220,
+  readouts: S => [["|G(jω)| at test ω", S.res.now.mag.toFixed(4)], ["Gain (dB)", (20 * Math.log10(S.res.now.mag)).toFixed(2), "dB"], ["Phase", S.res.phNow.toFixed(1), "°"]],
+  plots: [{ id: "m", title: "Bode magnitude", make: S => ({ xlabel: "ω (rad/s)", ylabel: "dB", logx: true, series: [{ name: "|G|", pts: S.res.B }, { name: "your readings", type: "scatter", pts: S.rows.map(r => [r[0], 20 * Math.log10(r[1])]) }], hlines: [{ y: 0 }] }) }, { id: "p", title: "Bode phase", make: S => ({ xlabel: "ω (rad/s)", ylabel: "°", logx: true, series: [{ name: "∠G", pts: S.res.Ph }, { name: "your readings", type: "scatter", pts: S.rows.map(r => [r[0], r[2]]) }], hlines: [{ y: -180 }] }) }],
+  record: { cols: ["ω (rad/s)", "amplitude ratio", "phase (°)"], dp: [3, 4, 1], row: S => [S.p.w, VLab.meas(S.res.now.mag, S.res.now.mag * 0.005, 1e-4), VLab.meas(S.res.phNow, .5, .5)] },
+  checks: [{ label: "Gain crossover frequency", unit: "rad/s", answer: S => S.res.wgc, tol: .03 }, { label: "Phase margin", unit: "°", answer: S => S.res.PM, tol: 2, abs: true }, { label: "Gain margin", unit: "dB", answer: S => isFinite(S.res.GM) ? S.res.GM : NaN, tol: .5, abs: true, unavailable: "infinite gain margin" }],
+  viva: [["Why does an integrator give −20 dB/decade and −90°?", "|1/jω| = 1/ω and its phase is constant at −90°."],
+    ["How does dead time show up on a Bode plot?", "No change in magnitude, but phase lag −ωL grows without limit, reducing the phase margin."],
+    ["What does the Nyquist criterion say for an open-loop stable system?", "The closed loop is stable if the plot does not encircle −1."],
+    ["Why are margins needed rather than just stability?", "To tolerate modelling errors and give acceptable damping; low PM means large overshoot."]]
+});
+
+</script>
+</body></html>

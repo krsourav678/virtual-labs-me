@@ -1,0 +1,27 @@
+VLab.lab({
+  id: "clutch-design-engagement", no: "4", title: "Single-Plate Clutch: Torque Capacity and Engagement", unit: "Unit 2 · Transmission",
+  blurb: "Size a dry friction clutch by uniform-wear theory, then let it in: watch engine and gearbox speeds converge while the plate slips and heats.",
+  aim: "To design a <b>single-plate clutch</b> using <b>uniform wear</b> and <b>uniform pressure</b> theories, and to study the <b>slip time</b> and heat generated during engagement.",
+  theory: `<div class="eq">Uniform wear: T = μ W n (r₁ + r₂)/2, &nbsp; W = 2πp<sub>max</sub>r₂(r₁ − r₂)</div>
+  <div class="eq">Uniform pressure: T = (2/3)μ W n (r₁³ − r₂³)/(r₁² − r₂²)</div>
+  <div class="eq">Engagement: I<sub>e</sub>ω̇<sub>e</sub> = T<sub>eng</sub> − T<sub>c</sub>; I<sub>v</sub>ω̇<sub>v</sub> = T<sub>c</sub> − T<sub>load</sub>; heat = ∫T<sub>c</sub>(ω<sub>e</sub> − ω<sub>v</sub>)dt</div>
+  <p>n = 2 friction surfaces. r₂ ≈ 0.577 r₁ gives maximum torque for a given outer radius (uniform wear).</p>`,
+  procedure: ["Set outer and inner radii, μ and spring force; compute torque capacity.", "Compare with the engine torque × safety factor (1.3).", "Release the pedal and watch engagement; record slip time and heat.", "Try a weaker spring and see the slip time grow."],
+  params: [{ id: "r1", label: "Outer radius r₁", unit: "mm", min: 80, max: 150, step: 1, value: 110 }, { id: "r2", label: "Inner radius r₂", unit: "mm", min: 40, max: 120, step: 1, value: 70 }, { id: "mu", label: "Friction μ", min: 0.2, max: 0.5, step: 0.01, value: 0.3 }, { id: "W", label: "Spring force", unit: "kN", min: 1, max: 8, step: 0.1, value: 4, reset: true }],
+  reset(S) { S.hist = []; S.we = 2000 * Math.PI / 30; S.wv = 0; S.heat = 0; S.t = 0; S.tlock = null; },
+  compute(S) { if (S.we === undefined) this.reset(S); const r1 = S.p.r1 / 1000, r2 = Math.min(S.p.r2, S.p.r1 - 5) / 1000, W = S.p.W * 1000; S.res = { Tw: S.p.mu * W * 2 * (r1 + r2) / 2, Tp: 2 / 3 * S.p.mu * W * 2 * (r1 ** 3 - r2 ** 3) / (r1 ** 2 - r2 ** 2), pmax: W / (2 * Math.PI * r2 * (r1 - r2)) / 1e6, sf: S.p.mu * W * 2 * (r1 + r2) / 2 / 140 }; },
+  speeds: [0.25, 1], speed: 0.25,
+  step(S, dt) { if (!S.hist) S.hist = []; S.hist.push([S.t, S.we * 30 / Math.PI, S.wv * 30 / Math.PI]); const Ie = 0.15, Iv = 1.4, Tc = S.res.Tw, n = Math.ceil(dt / 1e-3), h = dt / n; for (let i = 0; i < n; i++) { if (S.we - S.wv > 1e-3) { const Teng = 140 * (1 - 0.3 * Math.max(0, (S.we - 300) / 300)); const tc = Math.min(Tc, Tc); S.heat += tc * (S.we - S.wv) * h; S.we += (Teng - tc) / Ie * h; S.wv += (tc - 40) / Iv * h; if (S.we < 80) S.we = 80; S.t += h; } else { if (S.tlock === null) S.tlock = S.t; const a = (140 - 40) / (Ie + Iv); S.we += a * h; S.wv = S.we; S.t += h; if (S.t > 6) { S.stop && S.stop(); break; } } } },
+  draw(ctx, w, h, S) { const D = VLab.draw, cx = w * 0.25, cy = h / 2, sc = Math.min(w * 0.18, h * 0.4) / 0.15; D.disc(ctx, cx - 30, cy, S.p.r1 / 1000 * sc, S.t * S.we * 0.2, "#94a3b8"); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx - 30, cy, S.p.r2 / 1000 * sc, 0, 7); ctx.fill(); ctx.strokeStyle = "#334155"; ctx.stroke(); D.text(ctx, "friction lining", cx - 30, cy + S.p.r1 / 1000 * sc + 14, { align: "center", size: 10.5 });
+    const x = w * 0.55, q = S.res; D.text(ctx, "Engine " + (S.we * 30 / Math.PI).toFixed(0) + " rpm", x, 30, { size: 13, bold: true, color: "#b91c1c" }); D.text(ctx, "Gearbox " + (S.wv * 30 / Math.PI).toFixed(0) + " rpm", x, 54, { size: 13, bold: true, color: "#1d4ed8" }); D.text(ctx, S.tlock !== null ? "engaged after " + S.tlock.toFixed(2) + " s" : "slipping…", x, 80, { size: 13 }); D.text(ctx, "heat " + (S.heat / 1000).toFixed(2) + " kJ", x, 104, { size: 13 }); D.text(ctx, "capacity " + q.Tw.toFixed(0) + " N·m (SF " + q.sf.toFixed(2) + ")", x, 130, { size: 12.5, color: q.sf >= 1.3 ? "#15803d" : "#b91c1c", bold: true }); },
+  canvasH: 200,
+  readouts: S => [["Torque (uniform wear)", S.res.Tw.toFixed(1), "N·m"], ["Torque (uniform pressure)", S.res.Tp.toFixed(1), "N·m"], ["Max pressure (at r₂)", S.res.pmax.toFixed(3), "MPa"], ["Slip time", S.tlock !== null ? S.tlock.toFixed(2) : "—", "s"]],
+  plots: [{ id: "w", title: "Engine and gearbox speed during engagement", make: S => ({ xlabel: "t (s)", ylabel: "rpm", series: [{ name: "engine", pts: S.hist ? S.hist.map(p => [p[0], p[1]]) : [] }, { name: "gearbox", pts: S.hist ? S.hist.map(p => [p[0], p[2]]) : [] }] }) }],
+  init(S) { S.hist = []; },
+  record: { cols: ["r₁", "r₂", "μ", "W (kN)", "T (N·m)", "slip (s)", "heat (kJ)"], dp: [0, 0, 2, 1, 1, 2, 2], row: S => S.tlock === null ? null : [S.p.r1, S.p.r2, S.p.mu, S.p.W, S.res.Tw, S.tlock, S.heat / 1000] },
+  checks: [{ label: "Torque capacity (uniform wear)", unit: "N·m", answer: S => S.res.Tw, tol: .01 }, { label: "Torque capacity (uniform pressure)", unit: "N·m", answer: S => S.res.Tp, tol: .01 }, { label: "Inner radius for maximum torque if r₁ is fixed (uniform wear)", unit: "mm", answer: S => S.p.r1 / Math.sqrt(3), tol: .01 }],
+  viva: [["Why is uniform-wear theory used for design?", "After initial wear-in, wear rate (∝ pr) is uniform; it gives the safer, lower torque."],
+    ["What happens if the clutch slips too long?", "Heat glazes or burns the lining and can warp the pressure plate."],
+    ["Why do diaphragm springs replace coil springs?", "Nearly constant clamp force as the lining wears, lower pedal effort, compact."],
+    ["Why use a safety factor on torque capacity?", "To allow for lining wear, heat-reduced μ and torque peaks."]]
+});

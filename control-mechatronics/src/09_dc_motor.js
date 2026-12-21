@@ -1,0 +1,26 @@
+VLab.lab({
+  id: "dc-motor-characteristics", no: "9", title: "DC Motor Characteristics and Transfer-Function Identification", unit: "Unit 4 · Actuators and sensors",
+  blurb: "Load a permanent-magnet DC motor with a brake and measure speed and current. Find the torque and back-emf constants and armature resistance, then identify its transfer function from a step test.",
+  aim: "To obtain the <b>speed–torque</b> and <b>current–torque</b> characteristics of a PMDC motor, determine its constants K<sub>t</sub>, K<sub>e</sub> and R<sub>a</sub>, and identify its <b>speed transfer function</b>.",
+  theory: `<div class="eq">V = R<sub>a</sub>I + K<sub>e</sub>ω, &nbsp; T = K<sub>t</sub>I (K<sub>t</sub> = K<sub>e</sub> in SI), &nbsp; ω = (V − R<sub>a</sub>T/K<sub>t</sub>)/K<sub>e</sub></div>
+  <div class="eq">Stall torque T<sub>s</sub> = K<sub>t</sub>V/R<sub>a</sub>, &nbsp; no-load speed ω₀ ≈ V/K<sub>e</sub>; maximum power at T<sub>s</sub>/2</div>
+  <div class="eq">Speed TF (L<sub>a</sub> ≈ 0): ω(s)/V(s) = (1/K<sub>e</sub>)/(τ<sub>m</sub>s + 1), &nbsp; τ<sub>m</sub> = JR<sub>a</sub>/(K<sub>t</sub>K<sub>e</sub>)</div>`,
+  procedure: ["Set the supply voltage. Increase the brake load in steps and record speed and current.", "Plot speed and current against torque. Find K<sub>t</sub> (slope of I–T) and R<sub>a</sub>.", "Apply a voltage step at no load and find τ<sub>m</sub> from the speed rise.", "Write the motor's transfer function."],
+  hidden: r => ({ Kt: r.range(0.04, 0.06), Ra: r.range(1.5, 2.5), J: r.range(2e-5, 4e-5), Tf: r.range(0.004, 0.008) }),
+  params: [{ id: "V", label: "Supply voltage", unit: "V", min: 6, max: 24, step: 1, value: 12 }, { id: "T", label: "Brake torque", unit: "N·m", min: 0, max: 0.3, step: 0.005, value: 0.05 }, { id: "stepT", label: "Step test (no load)", type: "check", value: false, reset: true }],
+  speeds: [0.02, 0.1], speed: 0.02,
+  reset(S) { S.t = 0; S.w = 0; S.hist = [[0, 0]]; },
+  compute(S) { if (S.w === undefined) this.reset(S); const { Kt, Ra, J, Tf } = S.h, T = S.p.stepT ? 0 : S.p.T, I = (T + Tf) / Kt, w = (S.p.V - Ra * I) / Kt; S.res = { I, w: Math.max(0, w), N: Math.max(0, w) * 60 / (2 * Math.PI), tau: J * Ra / (Kt * Kt), Ts: Kt * S.p.V / Ra - Tf, P: T * Math.max(0, w) }; },
+  step(S, dt) { const { Kt, Ra, J, Tf } = S.h, n = 40, hh = dt / n; for (let i = 0; i < n; i++) { const I = (S.p.V - Kt * S.w) / Ra, Tm = Kt * I - Tf * Math.sign(S.w || 1) - (S.p.stepT ? 0 : S.p.T); S.w = Math.max(0, S.w + Tm / J * hh); S.t += hh; } S.hist.push([S.t * 1000, S.w * 60 / (2 * Math.PI)]); if (S.hist.length > 800) S.stop && S.stop(); },
+  draw(ctx, w, h, S) { const D = VLab.draw, cx = w * 0.25, cy = h / 2, sp = S.p.stepT ? S.w : S.res.w; D.box(ctx, cx - 60, cy - 40, 120, 80, "#475569", "#111"); D.disc(ctx, cx + 100, cy, 30, (S.t || 0) * sp * 0.02, "#cbd5e1"); D.link(ctx, cx + 60, cy, cx + 70, cy, "#111", 6); if (!S.p.stepT) { D.box(ctx, cx + 85, cy - 46, 30, 12, "#b91c1c"); D.text(ctx, "brake", cx + 100, cy - 54, { align: "center", size: 10 }); }
+    const x = w * 0.58; D.text(ctx, "Tachometer " + (S.p.stepT ? (S.w * 60 / (2 * Math.PI)).toFixed(0) : S.res.N.toFixed(0)) + " rpm", x, 34, { size: 15, bold: true, color: "#c2410c" }); D.text(ctx, "Ammeter " + (S.p.stepT ? ((S.p.V - S.h.Kt * S.w) / S.h.Ra).toFixed(2) : S.res.I.toFixed(3)) + " A", x, 60, { size: 14, bold: true }); D.text(ctx, "Output power " + S.res.P.toFixed(2) + " W", x, 86, { size: 12 }); },
+  canvasH: 180,
+  readouts: S => [["Speed", S.res.N.toFixed(0), "rpm"], ["Current", S.res.I.toFixed(3), "A"], ["Brake torque", S.p.stepT ? 0 : S.p.T, "N·m"]],
+  plots: [{ id: "c", title: "Speed and current vs torque (your readings)", make: S => ({ xlabel: "torque (N·m)", ylabel: "rpm / (A × 100)", series: [{ name: "speed (rpm)", type: "scatter", pts: S.rows.filter(r => r[0] === S.p.V).map(r => [r[1], r[2]]) }, { name: "current × 100", type: "scatter", marker: "square", pts: S.rows.filter(r => r[0] === S.p.V).map(r => [r[1], r[3] * 100]) }] }) }, { id: "s", title: "Step test: speed vs time", make: S => ({ xlabel: "t (ms)", ylabel: "rpm", series: [{ name: "speed", pts: S.hist }] }) }],
+  record: { cols: ["V", "T (N·m)", "N (rpm)", "I (A)"], dp: [0, 3, 0, 3], row: S => S.p.stepT ? null : [S.p.V, S.p.T, VLab.meas(S.res.N, 2, 5), VLab.meas(S.res.I, .005, .005)] },
+  checks: [{ label: "Torque constant K<sub>t</sub>", unit: "N·m/A", answer: S => S.h.Kt, tol: .04 }, { label: "Armature resistance R<sub>a</sub>", unit: "Ω", answer: S => S.h.Ra, tol: .06 }, { label: "Mechanical time constant τ<sub>m</sub>", unit: "ms", answer: S => S.res.tau * 1000, tol: .08 }, { label: "Stall torque at this voltage", unit: "N·m", answer: S => S.res.Ts, tol: .05 }],
+  viva: [["Why does speed fall linearly with torque?", "More torque needs more current, which drops more voltage across R<sub>a</sub>, leaving less back-emf."],
+    ["Why are K<sub>t</sub> and K<sub>e</sub> equal in SI units?", "Both come from the same flux linkage: energy conservation requires it."],
+    ["At what torque is output power maximum?", "At half the stall torque (and half the no-load speed)."],
+    ["Why is the electrical time constant often ignored?", "L<sub>a</sub>/R<sub>a</sub> is usually much smaller than the mechanical time constant."]]
+});

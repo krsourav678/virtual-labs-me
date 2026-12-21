@@ -1,0 +1,26 @@
+VLab.lab({
+  id: "braking-weight-transfer", no: "3", title: "Braking: Stopping Distance, Weight Transfer and Wheel Lock", unit: "Unit 3 · Brakes",
+  blurb: "Brake a car on dry, wet or icy roads. Weight shifts to the front; choose the brake force distribution and see which axle locks first, the stopping distance and the brake temperature rise.",
+  aim: "To determine the <b>stopping distance</b> and <b>dynamic axle loads</b> during braking, and to find the <b>ideal brake force distribution</b> that avoids premature wheel lock.",
+  theory: `<div class="eq">Dynamic loads at deceleration a: W<sub>f</sub> = W(b + h a/g)/L, &nbsp; W<sub>r</sub> = W(c − h a/g)/L (b, c: CG to rear/front axle)</div>
+  <div class="eq">An axle locks when its brake force exceeds μ × its dynamic load. Ideal front share = W<sub>f</sub>/W.</div>
+  <div class="eq">Stopping distance s = V t<sub>r</sub> + V²/(2a); energy per brake: ½mV² × share</div>
+  <p>Car: m = 1200 kg, L = 2.6 m, CG 1.1 m behind front axle, height 0.55 m. Driver reaction 0.75 s. Rear lock causes spin; front lock loses steering.</p>`,
+  procedure: ["Pick the road surface and speed.", "Set the pedal effort (demanded deceleration) and front brake share.", "Find which axle locks first and the achievable deceleration.", "Find the stopping distance and the ideal front share for this surface."],
+  params: [{ id: "s", label: "Road", type: "seg", options: [["d", "Dry (μ 0.8)"], ["w", "Wet (μ 0.5)"], ["i", "Ice (μ 0.15)"]], value: "d" }, { id: "V", label: "Initial speed", unit: "km/h", min: 20, max: 140, step: 5, value: 80 }, { id: "dem", label: "Demanded deceleration", unit: "g", min: 0.1, max: 1, step: 0.01, value: 0.7 }, { id: "fs", label: "Front brake share", unit: "%", min: 40, max: 90, step: 1, value: 70 }, { id: "abs", label: "ABS", type: "check", value: false }],
+  compute(S) { const mu = { d: 0.8, w: 0.5, i: 0.15 }[S.p.s], m = 1200, W = m * 9.81, L = 2.6, c = 1.1, b = L - c, hh = 0.55, f = S.p.fs / 100, ideal = (b + hh * mu) / L; let a = S.p.dem, lock = "none";
+    const Wf = a => W * (b + hh * a) / L, Wr = a => W * (c - hh * a) / L; if (S.p.abs) { a = Math.min(a, mu * 0.95); } else { const lf = mu * Wf(a) < f * W * a, lr = mu * Wr(a) < (1 - f) * W * a; if (lf || lr) { lock = lf && lr ? (f * W * a / Wf(a) > (1 - f) * W * a / Wr(a) ? "front" : "rear") : lf ? "front" : "rear"; let x = a; for (let it = 0; it < 60; it++) { const Ff = lock === "front" ? mu * Wf(x) : Math.min(f * W * S.p.dem, mu * Wf(x)), Fr = lock === "rear" ? mu * Wr(x) : Math.min((1 - f) * W * S.p.dem, mu * Wr(x)); x = (Ff + Fr) / W; } a = x; } }
+    const v = S.p.V / 3.6, dist = v * 0.75 + v * v / (2 * a * 9.81); S.res = { mu, a, lock, Wf: Wf(a), Wr: Wr(a), ideal, dist, E: 0.5 * m * v * v * f / 2 / 1000 }; },
+  speeds: [1], timeLabel: false, step(S, dt) { S.t += dt; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, cx = w * 0.3, cy = h * 0.55, spin = q.lock === "rear" ? 0.4 * Math.sin((S.t || 0) * 2) : 0; ctx.save(); ctx.translate(cx, cy); ctx.rotate(spin); D.box(ctx, -80, -18, 160, 36, "#2563eb", "#1e3a8a"); D.disc(ctx, 50, 22, 14, q.lock === "front" ? 0 : (S.t || 0) * 5, q.lock === "front" ? "#b91c1c" : "#111"); D.disc(ctx, -50, 22, 14, q.lock === "rear" ? 0 : (S.t || 0) * 5, q.lock === "rear" ? "#b91c1c" : "#111"); ctx.restore();
+    D.arrow(ctx, cx + 50, cy + 70, cx + 50, cy + 70 - q.Wf / 300, "#16a34a", 3); D.arrow(ctx, cx - 50, cy + 70, cx - 50, cy + 70 - q.Wr / 300, "#16a34a", 3); D.text(ctx, (q.Wf / 1000).toFixed(2) + " kN", cx + 58, cy + 60, { size: 10.5 }); D.text(ctx, (q.Wr / 1000).toFixed(2) + " kN", cx - 110, cy + 60, { size: 10.5 });
+    const x = w * 0.6; D.text(ctx, q.lock === "none" ? "no wheel lock" : q.lock === "front" ? "FRONT wheels locked: no steering" : "REAR wheels locked: car spins", x, 30, { size: 13, bold: true, color: q.lock === "none" ? "#15803d" : "#b91c1c" }); D.text(ctx, "deceleration " + q.a.toFixed(3) + " g", x, 56, { size: 13 }); D.text(ctx, "stopping distance " + q.dist.toFixed(1) + " m", x, 82, { size: 15, bold: true, color: "#c2410c" }); },
+  canvasH: 210,
+  readouts: S => [["Front / rear dynamic load", (S.res.Wf / 1000).toFixed(3) + " / " + (S.res.Wr / 1000).toFixed(3), "kN"], ["Achieved deceleration", S.res.a.toFixed(3), "g"], ["Stopping distance", S.res.dist.toFixed(2), "m"]],
+  record: { cols: ["road", "V", "front %", "ABS", "a (g)", "s (m)", "lock"], dp: [null, 0, 0, null, 3, 1, null], row: S => [S.p.s, S.p.V, S.p.fs, S.p.abs ? "on" : "off", S.res.a, S.res.dist, S.res.lock] },
+  checks: [{ label: "Ideal front brake share at the limit of adhesion", unit: "%", answer: S => 100 * S.res.ideal, tol: 1, abs: true }, { label: "Stopping distance (including reaction)", unit: "m", answer: S => S.res.dist, tol: .02 }, { label: "Energy absorbed by each front brake", unit: "kJ", answer: S => S.res.E, tol: .02 }],
+  viva: [["Why do front brakes do most of the work?", "Weight transfers forward during braking, so the front tyres can carry more brake force."],
+    ["Why is rear-wheel lock dangerous?", "The rear loses lateral grip and the car yaws (spins)."],
+    ["How does ABS shorten stops on most surfaces?", "It keeps the tyres near peak slip, where friction exceeds the sliding value, and keeps steering."],
+    ["What is a load-sensing proportioning valve?", "It reduces rear brake pressure as the rear axle unloads."]]
+});

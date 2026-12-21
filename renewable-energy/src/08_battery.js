@@ -1,0 +1,28 @@
+VLab.lab({
+  id: "battery-storage", no: "8", title: "Battery Energy Storage: Capacity, C-rate and Round-Trip Efficiency", unit: "Unit 4 · Hydro and storage",
+  blurb: "Charge and discharge a lithium-ion (or lead–acid) cell at different C-rates. Watch the voltage curve, measure capacity, energy and round-trip efficiency, and size a battery for a solar home system.",
+  aim: "To determine the <b>capacity</b>, <b>energy</b> and <b>round-trip efficiency</b> of a battery at different <b>C-rates</b>, and to size a battery bank for an off-grid solar system.",
+  theory: `<div class="eq">Terminal voltage V = OCV(SoC) ∓ I R<sub>int</sub> (− on discharge, + on charge)</div>
+  <div class="eq">Capacity (Ah) = ∫I dt until cut-off; &nbsp; energy (Wh) = ∫VI dt; &nbsp; η<sub>rt</sub> = E<sub>out</sub>/E<sub>in</sub></div>
+  <div class="eq">Lead–acid usable capacity falls at high rate (Peukert: C ∝ I<sup>1−k</sup>, k ≈ 1.2)</div>
+  <p>Cell: Li-ion NMC 3.6 V nominal, 50 Ah; lead–acid 2 V nominal, 100 Ah. Battery sizing: capacity = daily load × autonomy days / (V<sub>sys</sub> × DoD × η).</p>`,
+  procedure: ["Choose the chemistry and the C-rate. Discharge from full to the cut-off voltage; record time, voltage and current.", "Compute capacity and energy. Recharge at the same rate and compute the round-trip efficiency.", "Repeat at other C-rates.", "Size a battery for a 2 kWh/day home with 2 days' autonomy."],
+  hidden: r => ({ R: r.range(0.8, 1.4), cap: r.range(0.96, 1.03) }),
+  params: [{ id: "ch", label: "Chemistry", type: "seg", options: [["li", "Li-ion NMC"], ["pb", "Lead–acid"]], value: "li", reset: true }, { id: "C", label: "C-rate", min: 0.1, max: 2, step: 0.1, value: 0.5, reset: true }, { id: "mode", label: "Mode", type: "seg", options: [["dis", "Discharge"], ["chg", "Charge"]], value: "dis", reset: true }],
+  speeds: [60, 300, 1200], speed: 300,
+  P(S) { return S.p.ch === "li" ? { Q: 50 * S.h.cap, R: 0.002 * S.h.R, vmin: 3.0, vmax: 4.2, ocv: s => 3.0 + 1.1 * s - 0.25 * Math.exp(-12 * s) + 0.12 * Math.exp(-6 * (1 - s)) * 0 } : { Q: 100 * S.h.cap * Math.pow(S.p.C / 0.05, -0.2) * Math.pow(1, 1), R: 0.004 * S.h.R, vmin: 1.75, vmax: 2.45, ocv: s => 1.95 + 0.2 * s }; },
+  reset(S) { S.t = 0; S.soc = S.p.mode === "dis" ? 1 : 0; S.Ah = 0; S.Wh = 0; S.done = false; S.hist = []; },
+  compute(S) { if (S.soc === undefined) this.reset(S); const p = this.P(S), I = S.p.C * (S.p.ch === "li" ? 50 : 100), V = p.ocv(S.soc) + (S.p.mode === "dis" ? -1 : 1) * I * p.R; S.res = { p, I, V }; },
+  step(S, dt) { if (S.done) return; const p = this.P(S), I = S.p.C * (S.p.ch === "li" ? 50 : 100), n = 20, hh = dt / n; for (let k = 0; k < n; k++) { const sgn = S.p.mode === "dis" ? -1 : 1, V = p.ocv(S.soc) + sgn * I * p.R; S.soc += sgn * I * hh / 3600 / p.Q * (S.p.mode === "chg" ? 0.99 : 1); S.Ah += I * hh / 3600; S.Wh += V * I * hh / 3600; S.t += hh; if ((S.p.mode === "dis" && (V <= p.vmin || S.soc <= 0)) || (S.p.mode === "chg" && (V >= p.vmax || S.soc >= 1))) { S.done = true; break; } } S.hist.push([S.t / 3600, p.ocv(S.soc) + (S.p.mode === "dis" ? -1 : 1) * I * p.R]); if (S.done) S.stop && S.stop(); },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, cx = w * 0.25, cy = h / 2; D.box(ctx, cx - 40, cy - 70, 80, 140, "#e5e7eb", "#111"); D.box(ctx, cx - 12, cy - 80, 24, 10, "#111"); ctx.fillStyle = S.soc > 0.2 ? "#22c55e" : "#ef4444"; ctx.fillRect(cx - 36, cy + 66 - 132 * S.soc, 72, 132 * S.soc); D.text(ctx, (100 * S.soc).toFixed(0) + "%", cx, cy, { align: "center", size: 16, bold: true });
+    const x = w * 0.55; D.text(ctx, (S.p.mode === "dis" ? "Discharging" : "Charging") + " at " + q.I.toFixed(1) + " A", x, 30, { size: 13, bold: true }); D.text(ctx, "Voltage " + q.V.toFixed(3) + " V", x, 56, { size: 16, bold: true, color: "#c2410c" }); D.text(ctx, "Ah " + S.Ah.toFixed(2) + ", Wh " + S.Wh.toFixed(1), x, 82, { size: 13 }); D.text(ctx, "time " + (S.t / 3600).toFixed(2) + " h", x, 106, { size: 12 }); if (S.done) D.text(ctx, "cut-off reached", x, 130, { size: 12, bold: true, color: "#b91c1c" }); },
+  canvasH: 200,
+  readouts: S => [["Current", S.res.I.toFixed(1), "A"], ["Voltage", S.res.V.toFixed(3), "V"], ["Ah so far", S.Ah.toFixed(2)], ["Wh so far", S.Wh.toFixed(1)]],
+  plots: [{ id: "v", title: "Voltage vs time", make: S => ({ xlabel: "t (h)", ylabel: "V", series: [{ name: "V", pts: S.hist }] }) }],
+  record: { cols: ["chemistry", "C-rate", "mode", "Ah", "Wh"], dp: [null, 1, null, 2, 1], row: S => S.done ? [S.p.ch, S.p.C, S.p.mode, S.Ah, S.Wh] : null, note: "Record when the cut-off voltage is reached." },
+  checks: [{ label: "Round-trip efficiency at this C-rate (discharge Wh / charge Wh)", unit: "%", answer: S => { const d = S.rows.filter(r => r[0] === S.p.ch && r[1] === S.p.C && r[2] === "dis").at(-1), c = S.rows.filter(r => r[0] === S.p.ch && r[1] === S.p.C && r[2] === "chg").at(-1); return d && c ? 100 * d[4] / c[4] : NaN; }, tol: 1, abs: true, unavailable: "record a full discharge and a full charge at this rate" }, { label: "Li-ion bank capacity (Ah at 48 V) for 2 kWh/day, 2 days, DoD 0.8, η 0.95", unit: "Ah", answer: S => 2000 * 2 / (48 * 0.8 * 0.95), tol: .01 }],
+  viva: [["Why does capacity fall at high discharge rates?", "Internal resistance drops more voltage, so the cut-off is reached earlier; in lead–acid, acid diffusion also limits the reaction."],
+    ["Why is round-trip efficiency below 100%?", "I²R losses in both directions and side reactions (coulombic losses)."],
+    ["Why limit depth of discharge?", "Deep cycling shortens cycle life, especially for lead–acid."],
+    ["What does 1C mean?", "The current that would discharge the rated capacity in one hour."]]
+});

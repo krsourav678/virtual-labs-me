@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robotic System Design Virtual Lab — Virtual Labs for Mechanical Engineering</title>
+<meta name="description" content="8 interactive Robotic System Design experiments for undergraduate mechanical engineering.">
+<meta name="claude:search" content="8 interactive Robotic System Design experiments for undergraduate mechanical engineering. Students open a subject, choose an experiment, run an animated simulated apparatus, record readings and check their results, like an online laboratory manual.">
+<link rel="stylesheet" href="../assets/vlab.css">
+<style>
+.hero{background:linear-gradient(120deg,#431407,#9a3412 55%,#ea580c);color:#fff;padding:34px 18px 28px}
+.hero .in{max-width:1180px;margin:0 auto} .hero .crumb a{color:#fff} .hero .crumb{font-size:13px;opacity:.9;margin-bottom:6px}
+.hero h1{margin:0 0 6px;font-size:30px;line-height:1.15} .hero p{margin:4px 0;max-width:780px;opacity:.95}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px} .stats div{background:rgba(255,255,255,.14);border-radius:10px;padding:8px 14px} .stats b{font-size:20px;display:block}
+.search{width:100%;padding:11px 14px;border-radius:10px;border:1px solid #cbd5e1;font:16px system-ui,sans-serif;margin:4px 0 14px}
+.unit h2{font-size:17px;color:#7c2d12;margin:22px 0 10px;border-bottom:2px solid #fed7aa;padding-bottom:4px}
+.labs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px}
+a.lab,div.lab{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;text-decoration:none;color:var(--ink);transition:.15s}
+a.lab:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(194,65,12,.12);transform:translateY(-1px)}
+.lab .no{flex:0 0 38px;height:38px;border-radius:50%;background:#ffedd5;color:#9a3412;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lab .tx{display:flex;flex-direction:column;gap:4px} .lab small{color:var(--muted);font-size:13px;line-height:1.4}
+.lab em{font-style:normal;font-size:11px;background:#dcfce7;color:#166534;border-radius:999px;padding:1px 8px;align-self:flex-start}
+div.lab{opacity:.6} div.lab em{background:#f1f5f9;color:#475569}
+.hidden{display:none!important}
+</style>
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<div class="hero"><div class="in">
+<div class="crumb"><a href="../index.html">Virtual Labs for Mechanical Engineering</a> ›</div>
+<h1>Robotic System Design Virtual Lab</h1>
+<p>Kinematics, inverse kinematics, workspace, trajectory planning and PID control of manipulators.</p>
+<p>Each experiment has the aim, theory, procedure, a live apparatus, an observation table with CSV export, automatic answer checking and viva questions.</p>
+<div class="stats"><div><b>8</b>experiments</div><div><b>0</b>standard lab set-ups</div><div><b>5</b>units</div></div>
+</div></div>
+<div class="wrap">
+<details class="card" open><summary>How to use</summary>
+<ol><li>Open an experiment and enter your <b>roll number</b>, then press <b>Load my apparatus</b>. Specimen properties and instrument noise are unique to you, so copied readings won't check out.</li>
+<li>Read the aim and theory, then run the apparatus. Where readings take time to settle, <b>wait for steady state</b> as in the real lab (use the speed selector).</li>
+<li>Press <b>Record reading</b> to fill the observation table, and download it as CSV.</li>
+<li>Do the calculations yourself, then check them in the <b>Result</b> box.</li>
+<li>Prepare with the viva questions at the bottom of each page.</li></ol></details>
+<input class="search" id="q" placeholder="Search experiments…">
+<section class="unit"><h2>Unit 1 · Kinematics</h2><div class="labs"><a class="lab" href="labs/planar-arm-fk-workspace.html" data-k="forward kinematics and workspace of a 2r planar arm move the two joints of a planar robot arm and read the end-effector position. add joint limits and see the reachable workspace, including holes and unreachable regions. unit 1 · kinematics"><span class="no">1</span><span class="tx"><b>Forward Kinematics and Workspace of a 2R Planar Arm</b><small>Move the two joints of a planar robot arm and read the end-effector position. Add joint limits and see the reachable workspace, including holes and unreachable regions.</small></span></a><a class="lab" href="labs/inverse-kinematics-2r.html" data-k="inverse kinematics: elbow-up and elbow-down solutions drag the target point and the arm follows using the closed-form inverse kinematics. switch between elbow-up and elbow-down, and compare with an iterative jacobian-based solver. unit 1 · kinematics"><span class="no">2</span><span class="tx"><b>Inverse Kinematics: Elbow-Up and Elbow-Down Solutions</b><small>Drag the target point and the arm follows using the closed-form inverse kinematics. Switch between elbow-up and elbow-down, and compare with an iterative Jacobian-based solver.</small></span></a><a class="lab" href="labs/dh-parameters-scara.html" data-k="denavit–hartenberg parameters: scara and 3r arms build the dh table for a scara robot or a 3r articulated arm, multiply the link transforms and read the full 4×4 end-effector pose. a 3d view shows each frame. unit 1 · kinematics"><span class="no">3</span><span class="tx"><b>Denavit–Hartenberg Parameters: SCARA and 3R Arms</b><small>Build the DH table for a SCARA robot or a 3R articulated arm, multiply the link transforms and read the full 4×4 end-effector pose. A 3D view shows each frame.</small></span></a></div></section><section class="unit"><h2>Unit 2 · Velocity and statics</h2><div class="labs"><a class="lab" href="labs/jacobian-singularity-manipulability.html" data-k="jacobian, singularities and manipulability ellipse see how joint speeds map to tip velocity. the manipulability ellipse shrinks to a line as the arm stretches out (singularity). also find the joint torques needed to push with a given force (τ = jᵀ f). unit 2 · velocity and statics"><span class="no">4</span><span class="tx"><b>Jacobian, Singularities and Manipulability Ellipse</b><small>See how joint speeds map to tip velocity. The manipulability ellipse shrinks to a line as the arm stretches out (singularity). Also find the joint torques needed to push with a given force (τ = Jᵀ F).</small></span></a></div></section><section class="unit"><h2>Unit 3 · Trajectory planning</h2><div class="labs"><a class="lab" href="labs/trajectory-planning.html" data-k="trajectory planning: cubic, quintic and trapezoidal profiles move a joint from start to goal in a set time. compare cubic, quintic and trapezoidal-velocity (lspb) profiles: position, velocity, acceleration and jerk, and the peak motor torque each needs. unit 3 · trajectory planning"><span class="no">5</span><span class="tx"><b>Trajectory Planning: Cubic, Quintic and Trapezoidal Profiles</b><small>Move a joint from start to goal in a set time. Compare cubic, quintic and trapezoidal-velocity (LSPB) profiles: position, velocity, acceleration and jerk, and the peak motor torque each needs.</small></span></a></div></section><section class="unit"><h2>Unit 4 · Control</h2><div class="labs"><a class="lab" href="labs/robot-joint-pid-control.html" data-k="robot joint control: pd, pid and gravity compensation a single-link arm swings under gravity. tune pd and pid gains to reach a target angle, and add gravity compensation or computed-torque feed-forward to remove the steady-state sag. unit 4 · control"><span class="no">6</span><span class="tx"><b>Robot Joint Control: PD, PID and Gravity Compensation</b><small>A single-link arm swings under gravity. Tune PD and PID gains to reach a target angle, and add gravity compensation or computed-torque feed-forward to remove the steady-state sag.</small></span></a><a class="lab" href="labs/actuator-gear-selection.html" data-k="actuator sizing: motor and gearbox selection for a robot joint size the shoulder motor of a robot arm carrying a payload. combine gravity and acceleration torques, choose a gear ratio, and check peak and rms torque against a motor&#x27;s limits. unit 4 · control"><span class="no">7</span><span class="tx"><b>Actuator Sizing: Motor and Gearbox Selection for a Robot Joint</b><small>Size the shoulder motor of a robot arm carrying a payload. Combine gravity and acceleration torques, choose a gear ratio, and check peak and RMS torque against a motor&#x27;s limits.</small></span></a></div></section><section class="unit"><h2>Unit 5 · Mobile robots</h2><div class="labs"><a class="lab" href="labs/differential-drive-robot.html" data-k="differential-drive mobile robot: kinematics and go-to-goal control a two-wheeled robot drives to a goal you tap on the floor. set wheel speeds directly or switch on a proportional go-to-goal controller, and compare the true path with dead-reckoning odometry that drifts. unit 5 · mobile robots"><span class="no">8</span><span class="tx"><b>Differential-Drive Mobile Robot: Kinematics and Go-to-Goal Control</b><small>A two-wheeled robot drives to a goal you tap on the floor. Set wheel speeds directly or switch on a proportional go-to-goal controller, and compare the true path with dead-reckoning odometry that drifts.</small></span></a></div></section>
+<footer>Virtual Labs for Mechanical Engineering · runs entirely in the browser</footer>
+</div>
+<script>
+document.getElementById('q').addEventListener('input',e=>{const v=e.target.value.toLowerCase().trim();
+document.querySelectorAll('a.lab').forEach(a=>a.classList.toggle('hidden',v&&!a.dataset.k.includes(v)));
+document.querySelectorAll('section.unit').forEach(s=>s.classList.toggle('hidden',!s.querySelector('a.lab:not(.hidden)')));});
+</script>
+</body></html>

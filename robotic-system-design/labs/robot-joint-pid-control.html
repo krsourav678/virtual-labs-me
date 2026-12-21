@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Joint Control: PD, PID and Gravity Compensation — Robotic System Design Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Robotic System Design";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "robot-joint-pid-control", no: "6", title: "Robot Joint Control: PD, PID and Gravity Compensation", unit: "Unit 4 · Control",
+  blurb: "A single-link arm swings under gravity. Tune PD and PID gains to reach a target angle, and add gravity compensation or computed-torque feed-forward to remove the steady-state sag.",
+  aim: "To design <b>PD</b> and <b>PID</b> position controllers for a robot joint with <b>gravity load</b>, and to study the effect of <b>gravity compensation</b> and torque saturation on tracking.",
+  theory: `<div class="eq">Dynamics: I θ̈ + b θ̇ + m g l<sub>c</sub> cos θ = τ</div>
+  <div class="eq">PD: τ = K<sub>p</sub>e + K<sub>d</sub>ė → steady error e<sub>ss</sub> ≈ m g l<sub>c</sub> cos θ<sub>d</sub>/K<sub>p</sub></div>
+  <div class="eq">PD + gravity compensation: τ = K<sub>p</sub>e + K<sub>d</sub>ė + m g l<sub>c</sub> cos θ → e<sub>ss</sub> = 0</div>
+  <p>Link: m = 2 kg, l<sub>c</sub> = 0.25 m, I = 0.17 kg·m², b = 0.1 N·m·s. Motor torque limit ±15 N·m.</p>`,
+  procedure: ["Set a step target of 45° (from hanging at −90°).", "Use PD only; record the steady-state error and overshoot.", "Add integral action, then gravity compensation instead; compare.", "Find gains that give < 5% overshoot and < 1 s settling."],
+  params: [{ id: "td", label: "Target angle", unit: "°", min: -90, max: 90, step: 1, value: 45, reset: true }, { id: "Kp", label: "K<sub>p</sub>", unit: "N·m/rad", min: 0, max: 200, step: 1, value: 40, reset: true }, { id: "Kd", label: "K<sub>d</sub>", unit: "N·m·s/rad", min: 0, max: 20, step: 0.1, value: 4, reset: true }, { id: "Ki", label: "K<sub>i</sub>", unit: "N·m/(rad·s)", min: 0, max: 200, step: 1, value: 0, reset: true }, { id: "gc", label: "Gravity compensation", type: "check", value: false, reset: true }],
+  reset(S) { S.th = -Math.PI / 2; S.w = 0; S.I = 0; S.t = 0; S.hist = []; S.tauMax = 0; },
+  compute(S) { if (S.th === undefined) this.reset(S); const td = S.p.td * Math.PI / 180, ess = S.p.gc || S.p.Ki > 0 ? 0 : 2 * 9.81 * 0.25 * Math.cos(td) / Math.max(1e-9, S.p.Kp); S.res = { ess: ess * 180 / Math.PI, wn: Math.sqrt(S.p.Kp / 0.17), z: (S.p.Kd + 0.1) / (2 * Math.sqrt(Math.max(1e-9, S.p.Kp) * 0.17)) }; },
+  speeds: [0.25, 1], speed: 0.25,
+  step(S, dt) { const n = Math.ceil(dt / 5e-4), h = dt / n, td = S.p.td * Math.PI / 180; for (let i = 0; i < n; i++) { const e = td - S.th; S.I += e * h; let tau = S.p.Kp * e - S.p.Kd * S.w + S.p.Ki * S.I + (S.p.gc ? 2 * 9.81 * 0.25 * Math.cos(S.th) : 0); tau = Math.max(-15, Math.min(15, tau)); S.tauMax = Math.max(S.tauMax, Math.abs(tau)); const acc = (tau - 0.1 * S.w - 2 * 9.81 * 0.25 * Math.cos(S.th)) / 0.17; S.w += acc * h; S.th += S.w * h; S.t += h; S.tau = tau; } S.hist.push([S.t, S.th * 180 / Math.PI, S.tau]); if (S.t > 5) S.stop && S.stop(); },
+  draw(ctx, w, h, S) { const D = VLab.draw, cx = w * 0.28, cy = h / 2, L = Math.min(w * 0.22, h * 0.42), td = S.p.td * Math.PI / 180; ctx.strokeStyle = "#cbd5e1"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + L * Math.cos(td), cy - L * Math.sin(td)); ctx.stroke(); ctx.setLineDash([]); D.link(ctx, cx, cy, cx + L * Math.cos(S.th), cy - L * Math.sin(S.th), "#0ea5e9", 14); D.pin(ctx, cx, cy, 8); ctx.fillStyle = "#334155"; ctx.beginPath(); ctx.arc(cx + L * Math.cos(S.th), cy - L * Math.sin(S.th), 10, 0, 7); ctx.fill();
+    const x = w * 0.6; D.text(ctx, "θ = " + (S.th * 180 / Math.PI).toFixed(2) + "°", x, 34, { size: 15, bold: true, color: "#c2410c" }); D.text(ctx, "target " + S.p.td + "°", x, 58, { size: 13 }); D.text(ctx, "motor torque " + (S.tau || 0).toFixed(2) + " N·m", x, 82, { size: 13 }); if ((S.tau || 0) === 15 || S.tau === -15) D.text(ctx, "torque saturated", x, 106, { size: 12, bold: true, color: "#b91c1c" }); },
+  canvasH: 220,
+  readouts: S => [["Predicted PD steady error", S.res.ess.toFixed(3), "°"], ["Closed-loop ωₙ (linearised)", S.res.wn.toFixed(2), "rad/s"], ["Damping ratio ζ", S.res.z.toFixed(3)], ["Peak motor torque", S.tauMax.toFixed(2), "N·m"]],
+  plots: [{ id: "r", title: "Joint angle response", make: S => ({ xlabel: "t (s)", ylabel: "θ (°)", series: [{ name: "θ", pts: S.hist.map(p => [p[0], p[1]]) }], hlines: [{ y: S.p.td, label: "target" }] }) }],
+  record: { cols: ["K<sub>p</sub>", "K<sub>d</sub>", "K<sub>i</sub>", "grav. comp.", "final θ (°)"], dp: [0, 1, 0, null, 3], row: S => S.t < 4 ? null : [S.p.Kp, S.p.Kd, S.p.Ki, S.p.gc ? "on" : "off", S.th * 180 / Math.PI] },
+  checks: [{ label: "Steady-state error with PD only (no compensation)", unit: "°", answer: S => 2 * 9.81 * 0.25 * Math.cos(S.p.td * Math.PI / 180) / Math.max(1e-9, S.p.Kp) * 180 / Math.PI, tol: .03 }, { label: "K<sub>d</sub> for ζ = 0.7 with the current K<sub>p</sub>", unit: "N·m·s/rad", answer: S => 2 * 0.7 * Math.sqrt(S.p.Kp * 0.17) - 0.1, tol: .03 }],
+  viva: [["Why does PD control leave a steady error under gravity?", "At rest only the proportional term opposes gravity, which needs a nonzero error."],
+    ["Why can integral action cause overshoot and windup?", "It accumulates error during large moves and especially during torque saturation."],
+    ["What is computed-torque control?", "Cancelling the nonlinear dynamics with a model-based feed-forward, leaving a linear error system."],
+    ["Why do gear reductions make joints easier to control?", "They reduce the reflected load inertia and gravity variation seen by the motor."]]
+});
+
+</script>
+</body></html>

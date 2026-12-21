@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quarter-Car Suspension: Ride Comfort and Road Holding — Automobile Engineering Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Automobile Engineering";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "quarter-car-suspension", no: "6", title: "Quarter-Car Suspension: Ride Comfort and Road Holding", unit: "Unit 4 · Steering and suspension",
+  blurb: "Drive a quarter-car model over a bump or a sine road. Tune the spring and damper and watch body acceleration (comfort), suspension travel and tyre load variation (grip).",
+  aim: "To simulate a <b>two-degree-of-freedom quarter-car</b> model, find its <b>sprung and unsprung natural frequencies</b>, and study the trade-off between <b>ride comfort</b>, <b>suspension travel</b> and <b>road holding</b>.",
+  theory: `<div class="eq">m<sub>s</sub>ẍ<sub>s</sub> = −k<sub>s</sub>(x<sub>s</sub> − x<sub>u</sub>) − c(ẋ<sub>s</sub> − ẋ<sub>u</sub>)</div>
+  <div class="eq">m<sub>u</sub>ẍ<sub>u</sub> = k<sub>s</sub>(x<sub>s</sub> − x<sub>u</sub>) + c(ẋ<sub>s</sub> − ẋ<sub>u</sub>) − k<sub>t</sub>(x<sub>u</sub> − z)</div>
+  <div class="eq">Body (bounce) frequency ≈ (1/2π)√(k<sub>eq</sub>/m<sub>s</sub>), k<sub>eq</sub> = k<sub>s</sub>k<sub>t</sub>/(k<sub>s</sub> + k<sub>t</sub>); wheel hop ≈ (1/2π)√((k<sub>s</sub> + k<sub>t</sub>)/m<sub>u</sub>); ζ = c/(2√(k<sub>s</sub>m<sub>s</sub>))</div>
+  <p>m<sub>s</sub> = 300 kg, m<sub>u</sub> = 40 kg, k<sub>t</sub> = 200 kN/m. Passenger cars aim for about 1–1.5 Hz body frequency and ζ ≈ 0.25–0.4.</p>`,
+  procedure: ["Choose the road input (a 50 mm bump or a sine road) and vehicle speed.", "Set the spring stiffness and damping.", "Run and record the peak body acceleration, peak suspension travel and peak tyre load change.", "Try soft/hard springs and low/high damping; find a compromise."],
+  params: [{ id: "road", label: "Road", type: "seg", options: [["b", "50 mm bump"], ["s", "Sine road (λ 5 m, ±15 mm)"]], value: "b", reset: true }, { id: "V", label: "Speed", unit: "km/h", min: 10, max: 120, step: 5, value: 40, reset: true }, { id: "k", label: "Spring stiffness", unit: "kN/m", min: 8, max: 60, step: 1, value: 20, reset: true }, { id: "c", label: "Damper", unit: "N·s/m", min: 200, max: 5000, step: 50, value: 1500, reset: true }],
+  reset(S) { S.y = [0, 0, 0, 0]; S.t = 0; S.hist = []; S.pk = { acc: 0, trav: 0, tyre: 0 }; },
+  z(S, t) { const v = S.p.V / 3.6, x = v * t - 2; if (S.p.road === "b") return x > 0 && x < 0.5 ? 0.05 * (1 - Math.cos(2 * Math.PI * x / 0.5)) / 2 : 0; return x > 0 ? 0.015 * Math.sin(2 * Math.PI * x / 5) : 0; },
+  f(S, t, y) { const ms = 300, mu = 40, ks = S.p.k * 1000, kt = 2e5, c = S.p.c, z = this.z(S, t), Fs = ks * (y[0] - y[2]) + c * (y[1] - y[3]); return [y[1], -Fs / ms, y[3], (Fs - kt * (y[2] - z)) / mu]; },
+  compute(S) { if (!S.y) this.reset(S); const ms = 300, mu = 40, ks = S.p.k * 1000, kt = 2e5, keq = ks * kt / (ks + kt); S.res = { fb: Math.sqrt(keq / ms) / (2 * Math.PI), fw: Math.sqrt((ks + kt) / mu) / (2 * Math.PI), zeta: S.p.c / (2 * Math.sqrt(ks * ms)) }; },
+  speeds: [0.1, 0.25, 1], speed: 0.25,
+  step(S, dt) { const n = Math.ceil(dt / 5e-4), h = dt / n; for (let i = 0; i < n; i++) { const t = S.t, y = S.y, k1 = this.f(S, t, y), k2 = this.f(S, t + h / 2, y.map((v, j) => v + h / 2 * k1[j])), k3 = this.f(S, t + h / 2, y.map((v, j) => v + h / 2 * k2[j])), k4 = this.f(S, t + h, y.map((v, j) => v + h * k3[j])); S.y = y.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j])); S.t += h; const a = this.f(S, S.t, S.y)[1], tr = S.y[0] - S.y[2], ty = 2e5 * (S.y[2] - this.z(S, S.t)); S.pk.acc = Math.max(S.pk.acc, Math.abs(a)); S.pk.trav = Math.max(S.pk.trav, Math.abs(tr)); S.pk.tyre = Math.max(S.pk.tyre, Math.abs(ty)); } S.hist.push([S.t, S.y[0] * 1000, this.z(S, S.t) * 1000, S.y[2] * 1000]); if (S.t > 6) S.stop && S.stop(); },
+  draw(ctx, w, h, S) { const D = VLab.draw, cx = w * 0.3, g = h - 30, sc = 1500, zr = this.z(S, S.t), yu = S.y[2], ys = S.y[0]; ctx.strokeStyle = "#475569"; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i <= 60; i++) { const xx = (i - 30) / 30 * 1.5, tt = S.t + xx / (S.p.V / 3.6); ctx.lineTo(cx + xx * 90, g - this.z(S, tt) * sc); } ctx.stroke(); ctx.lineWidth = 1;
+    const wy = g - 24 - yu * sc, by = g - 120 - ys * sc; D.disc(ctx, cx, wy, 22, S.t * 10, "#111"); D.spring(ctx, cx - 20, wy - 22, cx - 20, by + 30, 7, 10); ctx.strokeStyle = "#334155"; ctx.strokeRect(cx + 12, by + 30, 14, (wy - 22 - by - 30) * 0.6); D.box(ctx, cx - 70, by - 10, 140, 40, "#2563eb", "#1e3a8a"); D.text(ctx, "sprung mass", cx, by + 10, { align: "center", size: 11, color: "#fff" });
+    const x = w * 0.6, p = S.pk; D.text(ctx, "peak body accel " + (p.acc / 9.81).toFixed(3) + " g", x, 30, { size: 13, bold: true, color: "#c2410c" }); D.text(ctx, "peak susp. travel " + (p.trav * 1000).toFixed(1) + " mm", x, 56, { size: 13 }); D.text(ctx, "peak tyre load change " + (p.tyre / 1000).toFixed(2) + " kN", x, 82, { size: 13 }); D.text(ctx, "(static tyre load 3.34 kN)", x, 104, { size: 11 }); },
+  canvasH: 250,
+  readouts: S => [["Body frequency", S.res.fb.toFixed(3), "Hz"], ["Wheel-hop frequency", S.res.fw.toFixed(2), "Hz"], ["Damping ratio ζ", S.res.zeta.toFixed(3)]],
+  plots: [{ id: "x", title: "Road, wheel and body displacement", make: S => ({ xlabel: "t (s)", ylabel: "mm", series: [{ name: "road", dash: true, pts: S.hist.map(p => [p[0], p[2]]) }, { name: "wheel", pts: S.hist.map(p => [p[0], p[3]]) }, { name: "body", pts: S.hist.map(p => [p[0], p[1]]) }] }) }],
+  record: { cols: ["k (kN/m)", "c", "V", "acc (g)", "travel (mm)", "ΔF tyre (kN)"], dp: [0, 0, 0, 3, 1, 2], row: S => S.t < 3 ? null : [S.p.k, S.p.c, S.p.V, S.pk.acc / 9.81, S.pk.trav * 1000, S.pk.tyre / 1000] },
+  checks: [{ label: "Body (bounce) natural frequency", unit: "Hz", answer: S => S.res.fb, tol: .02 }, { label: "Wheel-hop frequency", unit: "Hz", answer: S => S.res.fw, tol: .02 }, { label: "Damping ratio", unit: "", answer: S => S.res.zeta, tol: .02 }],
+  viva: [["Why can't one damper setting optimise both comfort and grip?", "Low damping isolates the body better but lets the wheel hop; high damping controls the wheel but transmits more road input."],
+    ["Why is unsprung mass kept low?", "A light wheel follows the road better, keeping tyre load steady."],
+    ["Why are body frequencies around 1 Hz?", "Close to the natural rhythm of walking, which people find comfortable; far from organ resonances at 4–8 Hz."],
+    ["What do active suspensions add?", "A controlled actuator force (e.g. sky-hook damping) that breaks the passive trade-off."]]
+});
+
+</script>
+</body></html>

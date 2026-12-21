@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Actuator Sizing: Motor and Gearbox Selection for a Robot Joint — Robotic System Design Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Robotic System Design";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "actuator-gear-selection", no: "7", title: "Actuator Sizing: Motor and Gearbox Selection for a Robot Joint", unit: "Unit 4 · Control",
+  blurb: "Size the shoulder motor of a robot arm carrying a payload. Combine gravity and acceleration torques, choose a gear ratio, and check peak and RMS torque against a motor's limits.",
+  aim: "To compute the <b>joint torque</b> requirement (gravity + inertia) of a robot arm and to select a <b>motor</b> and <b>gear ratio</b> by checking <b>peak torque</b>, <b>RMS torque</b> and <b>speed</b>.",
+  theory: `<div class="eq">Gravity torque (arm horizontal): T<sub>g</sub> = g(m₁l₁/2 + m₂(l₁ + l₂/2) + m<sub>p</sub>(l₁ + l₂))</div>
+  <div class="eq">Inertia about the shoulder: J = m₁l₁²/3 + m₂(l₂²/12 + (l₁ + l₂/2)²) + m<sub>p</sub>(l₁ + l₂)²</div>
+  <div class="eq">Motor side: T<sub>m</sub> = T<sub>load</sub>/(Nη) + J<sub>m</sub>Nα; speed ω<sub>m</sub> = Nω; optimal ratio for acceleration N* = √(J<sub>L</sub>/J<sub>m</sub>)</div>
+  <p>Move profile: triangular velocity, 90° in t<sub>m</sub>, then dwell for the same time (duty cycle 50%). Candidate motor: rated 1.3 N·m continuous, 3.8 N·m peak, 3000 rpm, rotor inertia 1.6 × 10⁻⁴ kg·m², gear efficiency 0.85.</p>`,
+  procedure: ["Enter the link masses, lengths and payload.", "Set the move time. The lab computes load torque, speed and inertia.", "Choose a gear ratio; check peak torque, RMS torque and maximum speed against the motor ratings.", "Find the range of ratios that satisfies all three."],
+  params: [{ id: "mp", label: "Payload", unit: "kg", min: 0, max: 10, step: 0.5, value: 3 }, { id: "l1", label: "Upper arm l₁ (m₁ = 4 kg)", unit: "m", min: 0.2, max: 0.8, step: 0.05, value: 0.4 }, { id: "l2", label: "Forearm l₂ (m₂ = 2.5 kg)", unit: "m", min: 0.2, max: 0.8, step: 0.05, value: 0.35 }, { id: "tm", label: "Move time for 90°", unit: "s", min: 0.4, max: 3, step: 0.05, value: 1 }, { id: "N", label: "Gear ratio N", min: 10, max: 300, step: 1, value: 100 }],
+  compute(S) { const m1 = 4, m2 = 2.5, mp = S.p.mp, l1 = S.p.l1, l2 = S.p.l2, g = 9.81, Tg = g * (m1 * l1 / 2 + m2 * (l1 + l2 / 2) + mp * (l1 + l2)), J = m1 * l1 * l1 / 3 + m2 * (l2 * l2 / 12 + (l1 + l2 / 2) ** 2) + mp * (l1 + l2) ** 2, th = Math.PI / 2, a = 4 * th / S.p.tm ** 2, wmax = 2 * th / S.p.tm, N = S.p.N, Jm = 1.6e-4, eta = 0.85, Tacc = (Tg + J * a) / (N * eta) + Jm * N * a, Tdec = (Tg - J * a) / (N * eta) - Jm * N * a, Thold = Tg / (N * eta), Trms = Math.sqrt((Tacc ** 2 * S.p.tm / 2 + Tdec ** 2 * S.p.tm / 2 + Thold ** 2 * S.p.tm) / (2 * S.p.tm)), rpm = wmax * N * 60 / (2 * Math.PI);
+    S.res = { Tg, J, a, wmax, Tacc, Trms, rpm, Nopt: Math.sqrt(J / Jm), okP: Math.abs(Tacc) <= 3.8 && Math.abs(Tdec) <= 3.8, okR: Trms <= 1.3, okS: rpm <= 3000, Tdec }; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, sc = Math.min(w * 0.4, h) / 1.8, cx = 30, cy = h * 0.45; D.link(ctx, cx, cy, cx + S.p.l1 * sc, cy, "#f59e0b", 14); D.link(ctx, cx + S.p.l1 * sc, cy, cx + (S.p.l1 + S.p.l2) * sc, cy, "#0ea5e9", 10); D.pin(ctx, cx, cy, 8); D.box(ctx, cx + (S.p.l1 + S.p.l2) * sc - 10, cy + 6, 20, 10 + S.p.mp * 3, "#334155"); D.text(ctx, S.p.mp + " kg", cx + (S.p.l1 + S.p.l2) * sc, cy + 30 + S.p.mp * 3, { align: "center", size: 10.5 });
+    const x = w * 0.52, row = (t, v, ok, y) => { D.text(ctx, t, x, y, { size: 12.5 }); D.text(ctx, v, x + 170, y, { size: 12.5, bold: true }); D.text(ctx, ok ? "✓" : "✗", x + 250, y, { size: 14, bold: true, color: ok ? "#15803d" : "#b91c1c" }); }; row("Peak motor torque", Math.max(Math.abs(q.Tacc), Math.abs(q.Tdec)).toFixed(3) + " N·m", q.okP, 34); row("RMS motor torque", q.Trms.toFixed(3) + " N·m", q.okR, 60); row("Max motor speed", q.rpm.toFixed(0) + " rpm", q.okS, 86); D.text(ctx, q.okP && q.okR && q.okS ? "motor + gearbox suitable" : "change ratio or motor", x, 120, { size: 13, bold: true, color: q.okP && q.okR && q.okS ? "#15803d" : "#b91c1c" }); },
+  canvasH: 190,
+  readouts: S => [["Gravity torque at joint", S.res.Tg.toFixed(3), "N·m"], ["Load inertia", S.res.J.toFixed(4), "kg·m²"], ["Peak joint acceleration", S.res.a.toFixed(3), "rad/s²"], ["Inertia-matched ratio √(J/Jₘ)", S.res.Nopt.toFixed(1)]],
+  plots: [{ id: "n", title: "Motor torques and speed vs gear ratio", make: S => { const sv = S.p.N, Ns = VLab.linspace(10, 300, 120), d = Ns.map(n => { S.p.N = n; S.cfg.compute(S); return [n, Math.max(Math.abs(S.res.Tacc), Math.abs(S.res.Tdec)), S.res.Trms, S.res.rpm / 1000]; }); S.p.N = sv; S.cfg.compute(S); return { xlabel: "N", ylabel: "N·m  /  krpm", ylim: [0, 6], series: [{ name: "peak torque", pts: d.map(p => [p[0], p[1]]) }, { name: "RMS torque", pts: d.map(p => [p[0], p[2]]) }, { name: "speed (krpm)", dash: true, pts: d.map(p => [p[0], p[3]]) }], hlines: [{ y: 3.8, label: "peak limit" }, { y: 1.3, label: "cont. limit" }, { y: 3, label: "3000 rpm" }] }; } }],
+  record: { cols: ["payload", "t<sub>m</sub>", "N", "T peak", "T rms", "rpm"], dp: [1, 2, 0, 3, 3, 0], row: S => [S.p.mp, S.p.tm, S.p.N, Math.max(Math.abs(S.res.Tacc), Math.abs(S.res.Tdec)), S.res.Trms, S.res.rpm] },
+  checks: [{ label: "Gravity torque at the shoulder", unit: "N·m", answer: S => S.res.Tg, tol: .01 }, { label: "Load inertia about the shoulder", unit: "kg·m²", answer: S => S.res.J, tol: .01 }, { label: "Motor torque during acceleration", unit: "N·m", answer: S => S.res.Tacc, tol: .02 }],
+  viva: [["Why check RMS torque as well as peak?", "Motor heating depends on the time-average of torque squared over the duty cycle."],
+    ["Why is a very high gear ratio not always better?", "Motor speed rises and reflected rotor inertia (J<sub>m</sub>N²) dominates the acceleration torque."],
+    ["Why do cobots use lightweight links?", "Lower inertia and gravity torque allow smaller motors and safer collisions."],
+    ["What is backdrivability?", "The ability to move the joint by hand; high ratios and low efficiency reduce it."]]
+});
+
+</script>
+</body></html>

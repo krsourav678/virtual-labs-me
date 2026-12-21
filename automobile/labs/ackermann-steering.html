@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ackermann Steering Geometry and Turning Circle — Automobile Engineering Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Automobile Engineering";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "ackermann-steering", no: "5", title: "Ackermann Steering Geometry and Turning Circle", unit: "Unit 4 · Steering and suspension",
+  blurb: "Steer the front wheels of a car. Compare the true Ackermann condition with a real trapezoidal linkage, find the steering error over the lock range and the turning circle radius.",
+  aim: "To verify the <b>Ackermann condition</b> for correct steering, design the <b>steering trapezium</b> (arm angle), and determine the <b>turning circle radius</b> and <b>steering error</b>.",
+  theory: `<div class="eq">Ackermann condition: cot φ − cot θ = w/l (φ outer, θ inner wheel angle; w pivot track, l wheelbase)</div>
+  <div class="eq">Turning radius (to outer front wheel) R ≈ l/sin φ + (a − w)/2, a = wheel track</div>
+  <p>A real trapezium linkage (tie-rod and steering arms inclined at angle α to the axle centre line) satisfies the condition exactly only at about three positions. A common starting point: arms pointing toward the centre of the rear axle, tan α = w/(2l).</p>`,
+  procedure: ["Set the wheelbase, pivot track and steering arm angle.", "Turn the inner wheel through its range; read the outer wheel angle from the linkage.", "Compare with the Ackermann ideal and plot the error.", "Find the turning circle radius at full lock (inner 40°)."],
+  params: [{ id: "l", label: "Wheelbase l", unit: "m", min: 2.2, max: 3.2, step: 0.05, value: 2.6 }, { id: "w", label: "Kingpin track w", unit: "m", min: 1.2, max: 1.7, step: 0.01, value: 1.4 }, { id: "al", label: "Steering arm angle α", unit: "°", min: 5, max: 30, step: 0.5, value: 15 }, { id: "th", label: "Inner wheel angle θ", unit: "°", min: 0, max: 40, step: 0.5, value: 25 }],
+  link(S, th) { const w = S.p.w, r = 0.14, a = S.p.al * Math.PI / 180, tl = w - 2 * r * Math.sin(a), rot = (v, t) => [v[0] * Math.cos(t) - v[1] * Math.sin(t), v[0] * Math.sin(t) + v[1] * Math.cos(t)], aL = rot([r * Math.sin(a), r * Math.cos(a)], -th), P1 = [-w / 2 + aL[0], aL[1]], g = p => { const aR = rot([-r * Math.sin(a), r * Math.cos(a)], -p); return Math.hypot(w / 2 + aR[0] - P1[0], aR[1] - P1[1]) - tl; }; let best = 0, bd = 1e9; for (let i = 0; i <= 3000; i++) { const p = -0.05 + 1.0 * i / 3000, d = Math.abs(g(p)); if (d < bd) { bd = d; best = p; } } return best; },
+  compute(S) { const th = S.p.th * Math.PI / 180, phi = this.link(S, th), cotI = th > 1e-6 ? 1 / Math.tan(th) : Infinity, phiA = th > 1e-6 ? Math.atan(1 / (cotI + S.p.w / S.p.l)) : 0, thF = 40 * Math.PI / 180, phF = this.link(S, thF), R = S.p.l / Math.sin(phF) + (1.5 - S.p.w) / 2; S.res = { phi, phiA, err: (phi - phiA) * 180 / Math.PI, R }; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, sc = Math.min(w / 4.4, h / 3.6), cx = w * 0.22, cy = h * 0.2, l = S.p.l * sc, ww = S.p.w * sc, th = S.p.th * Math.PI / 180; ctx.strokeStyle = "#334155"; ctx.lineWidth = 3; ctx.strokeRect(cx - ww / 2, cy, ww, l); ctx.lineWidth = 1;
+    const wh = (x, y, a, col) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); D.box(ctx, -6, -18, 12, 36, col); ctx.restore(); }; wh(cx - ww / 2, cy, -th, "#111"); wh(cx + ww / 2, cy, -q.phi, "#111"); wh(cx - ww / 2, cy + l, 0, "#475569"); wh(cx + ww / 2, cy + l, 0, "#475569");
+    if (th > 0.01) { const Ox = cx - ww / 2 - l / Math.tan(th); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#dc2626"; ctx.beginPath(); ctx.moveTo(cx + ww / 2, cy + l); ctx.lineTo(Math.max(-1e4, Ox), cy + l); ctx.moveTo(cx - ww / 2, cy); ctx.lineTo(Ox, cy + l); ctx.moveTo(cx + ww / 2, cy); ctx.lineTo(cx + ww / 2 - l * Math.tan(Math.PI / 2 - q.phi) * 0 - l / Math.tan(q.phi), cy + l); ctx.stroke(); ctx.setLineDash([]); }
+    const x = w * 0.55; D.text(ctx, "inner θ " + S.p.th.toFixed(1) + "°", x, 30, { size: 13 }); D.text(ctx, "outer φ (linkage) " + (q.phi * 180 / Math.PI).toFixed(2) + "°", x, 54, { size: 13, bold: true }); D.text(ctx, "outer φ (Ackermann) " + (q.phiA * 180 / Math.PI).toFixed(2) + "°", x, 78, { size: 13 }); D.text(ctx, "error " + q.err.toFixed(2) + "°", x, 102, { size: 14, bold: true, color: Math.abs(q.err) < 0.5 ? "#15803d" : "#b91c1c" }); },
+  canvasH: 240,
+  readouts: S => [["Outer wheel (linkage)", (S.res.phi * 180 / Math.PI).toFixed(3), "°"], ["Outer wheel (Ackermann)", (S.res.phiA * 180 / Math.PI).toFixed(3), "°"], ["Turning radius at full lock", S.res.R.toFixed(2), "m"], ["Ideal arm angle tan⁻¹(w/2l)", (Math.atan(S.p.w / (2 * S.p.l)) * 180 / Math.PI).toFixed(2), "°"]],
+  plots: [{ id: "e", title: "Steering error vs inner wheel angle", make: S => ({ xlabel: "θ (°)", ylabel: "φ − φ_Ackermann (°)", series: [{ name: "error", pts: VLab.linspace(0.5, 40, 40).map(t => { const th = t * Math.PI / 180, p = S.cfg.link(S, th), pa = Math.atan(1 / (1 / Math.tan(th) + S.p.w / S.p.l)); return [t, (p - pa) * 180 / Math.PI]; }) }], hlines: [{ y: 0 }] }) }],
+  record: { cols: ["α", "θ", "φ link", "φ Ack.", "error"], dp: [1, 1, 2, 2, 2], row: S => [S.p.al, S.p.th, S.res.phi * 180 / Math.PI, S.res.phiA * 180 / Math.PI, S.res.err] },
+  checks: [{ label: "Ackermann outer wheel angle for this θ", unit: "°", answer: S => S.res.phiA * 180 / Math.PI, tol: .1, abs: true }, { label: "Turning circle radius at full lock", unit: "m", answer: S => S.res.R, tol: .02 }],
+  checkNote: "Steering arm length 0.14 m; wheel track 1.5 m for the turning radius.",
+  viva: [["Why must the inner wheel turn more than the outer?", "So all wheels roll about a single instantaneous centre without side-slip."],
+    ["Why is the Davis gear exact but rarely used?", "It uses sliding pairs that wear and add friction."],
+    ["What is anti-Ackermann and where is it used?", "Parallel or reversed geometry used on racing cars, where tyre slip angles matter more than geometry."],
+    ["What decides the minimum turning radius?", "Wheelbase and maximum lock angle, limited by tyre clearance and joint angles."]]
+});
+
+</script>
+</body></html>

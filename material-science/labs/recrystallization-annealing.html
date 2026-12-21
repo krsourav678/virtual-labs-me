@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cold Work, Recovery, Recrystallisation and Grain Growth — Material Science Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Material Science";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "recrystallization-annealing", no: "11", title: "Cold Work, Recovery, Recrystallisation and Grain Growth", unit: "Unit 3 · Heat treatment",
+  blurb: "Cold-roll brass strips, anneal them for an hour at different temperatures, and measure hardness and ductility. Find the recrystallisation temperature and see how cold work lowers it.",
+  aim: "To study the effect of <b>cold work</b> on hardness and ductility, and the effect of <b>annealing temperature</b> on recovery, <b>recrystallisation</b> and grain growth of cartridge brass (70/30).",
+  theory: `<p>Cold work raises dislocation density, so hardness and strength rise and ductility falls. Annealing then restores the structure in three stages:</p>
+  <ul><li><b>Recovery</b> (low T): dislocations rearrange; internal stresses fall; hardness changes little.</li><li><b>Recrystallisation</b>: new strain-free grains nucleate and grow; hardness falls sharply.</li><li><b>Grain growth</b> (higher T): grains coarsen; hardness falls slowly.</li></ul>
+  <p>The <b>recrystallisation temperature</b> is where recrystallisation completes in one hour, typically 0.3–0.5 T<sub>m</sub>. More prior cold work lowers it and gives finer recrystallised grains.</p>`,
+  procedure: ["Cold-roll strips to the chosen reduction. Measure their hardness.", "Anneal each strip for one hour at temperatures from 100 to 700 °C.", "Measure the hardness (HV) and elongation of each.", "Plot hardness against annealing temperature and find the recrystallisation temperature."],
+  hidden: r => ({ Tr: r.range(320, 360) }),
+  params: [{ id: "cw", label: "Cold work (% reduction)", unit: "%", min: 0, max: 70, step: 5, value: 50 }, { id: "Ta", label: "Annealing temperature (1 h)", unit: "°C", min: 20, max: 700, step: 10, value: 300 }],
+  compute(S) { const cw = S.p.cw / 100, Hcw = 70 + 130 * Math.sqrt(cw), Tr = S.h.Tr + 140 * (0.5 - cw) * (cw > 0.05 ? 1 : 10), T = S.p.Ta, rec = T < Tr - 80 ? 0.08 * Math.max(0, (T - 150) / (Tr - 230)) : 0.08, X = cw < 0.05 ? 0 : 1 / (1 + Math.exp(-(T - Tr) / 18)), Hrx = 75 - 12 * Math.max(0, (T - Tr - 50) / 300), H = (Hcw - (Hcw - 75) * rec) * (1 - X) + Hrx * X * (cw < 0.05 ? 0 : 1) + (cw < 0.05 ? 0 : 0), El = 65 - 58 * Math.sqrt(cw) * (1 - X) + 0, d = cw < 0.05 ? 0.05 : (0.012 + 0.03 * (1 - cw)) * (T > Tr ? 1 + Math.max(0, (T - Tr - 50) / 120) ** 2 : 1);
+    S.res = { Hcw, Tr, X, H: cw < 0.05 ? 70 : H, El, d: T > Tr - 20 ? d : NaN }; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, s = Math.min(w * 0.45, h - 30), x0 = 14, y0 = 14; let seed = 7 + S.p.cw; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; ctx.fillStyle = "#fde68a"; ctx.fillRect(x0, y0, s, s);
+    const elong = 1 + S.p.cw / 40 * (1 - q.X), n = Math.round(10 / Math.max(0.6, (isFinite(q.d) ? q.d / 0.03 : 1))); ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, s, s); ctx.clip(); ctx.strokeStyle = "#92400e"; for (let i = 0; i < n * n; i++) { const cx = x0 + rnd() * s, cy = y0 + rnd() * s, r = s / n * 0.55; ctx.beginPath(); ctx.ellipse(cx, cy, r * elong * (1 - q.X) + r * q.X, r / elong * (1 - q.X) + r * q.X, 0, 0, 7); ctx.stroke(); } ctx.restore();
+    ctx.strokeStyle = "#111"; ctx.strokeRect(x0, y0, s, s); D.text(ctx, q.X < 0.1 ? (S.p.cw ? "elongated cold-worked grains" : "annealed grains") : q.X < 0.9 ? "recrystallising" : "new equiaxed grains", x0, y0 + s + 12, { size: 11 });
+    D.text(ctx, "Hardness " + q.H.toFixed(0) + " HV", w * 0.55, 40, { size: 18, bold: true, color: "#c2410c" }); D.text(ctx, "Elongation " + q.El.toFixed(0) + " %", w * 0.55, 70, { size: 14 }); D.text(ctx, "Recrystallised " + (q.X * 100).toFixed(0) + " %", w * 0.55, 96, { size: 13 }); },
+  canvasH: 230,
+  readouts: S => [["Cold work", S.p.cw, "%"], ["Annealing T", S.p.Ta, "°C"], ["Hardness", S.res.H.toFixed(0), "HV"], ["Elongation", S.res.El.toFixed(0), "%"]],
+  plots: [{ id: "h", title: "Hardness vs annealing temperature (your readings)", make: S => ({ xlabel: "annealing T (°C)", ylabel: "HV", series: [{ name: "readings", type: "scatter", pts: S.rows.filter(r => r[0] === S.p.cw).map(r => [r[1], r[2]]) }] }) }],
+  record: { cols: ["cold work (%)", "T (°C)", "HV", "elongation (%)"], dp: [0, 0, 0, 0], row: S => [S.p.cw, S.p.Ta, VLab.meas(S.res.H, 1, 2), VLab.meas(S.res.El, .5, 1)] },
+  checks: [{ label: "Recrystallisation temperature (50% recrystallised in 1 h) for this cold work", unit: "°C", answer: S => S.p.cw >= 5 ? S.res.Tr : NaN, tol: 10, abs: true, unavailable: "apply cold work first" }, { label: "Hardness after cold work (before annealing)", unit: "HV", answer: S => S.res.Hcw, tol: .04 }],
+  viva: [["Why does cold work lower the recrystallisation temperature?", "More stored energy (dislocations) gives a larger driving force and more nucleation sites."],
+    ["What is the difference between hot and cold working?", "Hot working is done above the recrystallisation temperature, so the metal recrystallises as it deforms and doesn't strain-harden."],
+    ["Why does recovery hardly change hardness?", "Dislocations rearrange into low-energy arrays but their number stays roughly the same."],
+    ["What is a critical amount of cold work?", "A small reduction (a few %) that causes very large grains on annealing, because few nuclei form."]]
+});
+
+</script>
+</body></html>

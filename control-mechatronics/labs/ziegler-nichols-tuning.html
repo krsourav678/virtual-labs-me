@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ziegler–Nichols Tuning of a Process (Temperature) Loop — Control Systems and Mechatronics Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Control Systems and Mechatronics";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "ziegler-nichols-tuning", no: "4", title: "Ziegler–Nichols Tuning of a Process (Temperature) Loop", unit: "Unit 2 · Controllers",
+  blurb: "A heater–oven process with dead time. Find the ultimate gain and period by raising Kp until it oscillates steadily, then apply Ziegler–Nichols rules for P, PI and PID.",
+  aim: "To tune a <b>PID controller</b> for a process with dead time using the <b>Ziegler–Nichols ultimate-sensitivity</b> (closed-loop) method, and to compare P, PI and PID responses.",
+  theory: `<p>Process: G(s) = K e<sup>−Ls</sup>/((T₁s + 1)(T₂s + 1)). With only proportional control, increase K<sub>p</sub> until the output oscillates with constant amplitude: that gain is the <b>ultimate gain K<sub>u</sub></b> and the oscillation period is <b>P<sub>u</sub></b>.</p>
+  <table class="obs"><tr><th>Controller</th><th>K<sub>p</sub></th><th>T<sub>i</sub></th><th>T<sub>d</sub></th></tr><tr><td>P</td><td>0.5K<sub>u</sub></td><td>—</td><td>—</td></tr><tr><td>PI</td><td>0.45K<sub>u</sub></td><td>P<sub>u</sub>/1.2</td><td>—</td></tr><tr><td>PID</td><td>0.6K<sub>u</sub></td><td>P<sub>u</sub>/2</td><td>P<sub>u</sub>/8</td></tr></table>
+  <p>K<sub>i</sub> = K<sub>p</sub>/T<sub>i</sub> and K<sub>d</sub> = K<sub>p</sub>T<sub>d</sub>. Z–N gives a fast, quarter-decay response that is usually refined further.</p>`,
+  procedure: ["Set the mode to P only. Increase K<sub>p</sub> until the oscillation neither grows nor decays.", "Note K<sub>u</sub> and measure P<sub>u</sub> between peaks.", "Compute the Z–N gains and apply PI and PID.", "Compare overshoot, decay ratio and settling."],
+  hidden: r => ({ K: r.range(1.6, 2.4), T1: r.range(40, 70), T2: r.range(8, 15), L: r.range(4, 8) }),
+  params: [{ id: "mode", label: "Controller", type: "seg", options: [["p", "P only (find Ku)"], ["zn", "Apply Z–N"]], value: "p" }, { id: "kp", label: "Kp (P-only mode)", min: 0.1, max: 20, step: 0.05, value: 2 }, { id: "typ", label: "Z–N type", type: "seg", options: [["P", "P"], ["PI", "PI"], ["PID", "PID"]], value: "PID" }],
+  sim(S, kp, ki, kd) { const { K, T1, T2, L } = S.h, dt = 0.05, T = 600, nd = Math.round(L / dt), buf = new Array(nd).fill(0); let x1 = 0, x2 = 0, I = 0, ep = 1, out = []; for (let k = 0; k * dt <= T; k++) { const t = k * dt, e = 1 - x2; I += e * dt; const d = (e - ep) / dt; ep = e; const u = kp * e + ki * I + kd * d; buf.push(u); const ud = buf.shift(); x1 += (K * ud - x1) / T1 * dt; x2 += (x1 - x2) / T2 * dt; if (k % 10 === 0) out.push([t, x2]); } return out; },
+  ult(S) { let lo = 0.1, hi = 50; const grows = kp => { const y = this.sim(S, kp, 0, 0), a = y.slice(y.length * 0.5), b = y.slice(y.length * 0.8), amp = arr => Math.max(...arr.map(p => p[1])) - Math.min(...arr.map(p => p[1])); return amp(b) > amp(a) * 0.98; }; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (grows(m)) hi = m; else lo = m; } const Ku = (lo + hi) / 2, y = this.sim(S, Ku, 0, 0), m = y.reduce((s, p) => s + p[1], 0) / y.length, cr = []; for (let i = 1; i < y.length; i++) if (y[i - 1][1] < y.at(-1)[1] * 0 + m && y[i][1] >= m && y[i][0] > 100) cr.push(y[i][0]); const Pu = cr.length > 2 ? (cr.at(-1) - cr[0]) / (cr.length - 1) : NaN; return { Ku, Pu }; },
+  compute(S) { if (!S.u) S.u = this.ult(S); const { Ku, Pu } = S.u, g = { P: [0.5 * Ku, 0, 0], PI: [0.45 * Ku, 0.45 * Ku / (Pu / 1.2), 0], PID: [0.6 * Ku, 0.6 * Ku / (Pu / 2), 0.6 * Ku * Pu / 8] }[S.p.typ], gains = S.p.mode === "p" ? [S.p.kp, 0, 0] : g, y = this.sim(S, ...gains); S.res = { y, Ku, Pu, gains }; },
+  draw(ctx, w, h, S) { const D = VLab.draw, cx = w * 0.3, cy = h / 2; D.box(ctx, cx - 80, cy - 50, 160, 100, "#fecaca", "#991b1b"); D.coil(ctx, cx - 60, cy + 30, cx + 60, 6, "#dc2626"); D.box(ctx, cx + 40, cy - 40, 8, 50, "#111"); D.text(ctx, "oven + heater + sensor (dead time)", cx, cy - 62, { align: "center", size: 11 });
+    const g = S.res.gains; D.text(ctx, "Kp = " + g[0].toFixed(3) + "  Ki = " + g[1].toFixed(4) + "  Kd = " + g[2].toFixed(3), w * 0.55, 40, { size: 12.5, bold: true }); },
+  canvasH: 180,
+  readouts: S => [["Controller gains", S.res.gains.map(v => v.toFixed(3)).join(" / ")], ["Final output", S.res.y.at(-1)[1].toFixed(3)]],
+  plots: [{ id: "y", title: "Closed-loop response to a unit set-point step", make: S => ({ xlabel: "t (s)", ylabel: "temperature (normalised)", series: [{ name: "y", pts: S.res.y }], hlines: [{ y: 1 }] }) }],
+  record: { cols: ["mode", "Kp", "Ki", "Kd"], dp: [null, 3, 4, 3], row: S => [S.p.mode === "p" ? "P" : "ZN-" + S.p.typ, ...S.res.gains] },
+  checks: [{ label: "Ultimate gain Kᵤ", unit: "", answer: S => S.res.Ku, tol: .05 }, { label: "Ultimate period Pᵤ", unit: "s", answer: S => S.res.Pu, tol: .05 }, { label: "Z–N PID derivative gain K<sub>d</sub>", unit: "", answer: S => 0.6 * S.res.Ku * S.res.Pu / 8, tol: .08 }],
+  viva: [["Why does dead time make control difficult?", "It adds phase lag without reducing gain, so the loop becomes unstable at lower gains."],
+    ["What does quarter-decay mean?", "Each overshoot peak is a quarter of the one before (decay ratio 0.25)."],
+    ["When is the open-loop (reaction curve) method preferred?", "When driving the plant into sustained oscillation is unsafe or impractical."],
+    ["Why might you de-tune Z–N gains?", "Z–N responses have large overshoot; reducing Kp and lengthening Ti gives a gentler response."]]
+});
+
+</script>
+</body></html>

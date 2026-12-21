@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trajectory Planning: Cubic, Quintic and Trapezoidal Profiles — Robotic System Design Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Robotic System Design";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "trajectory-planning", no: "5", title: "Trajectory Planning: Cubic, Quintic and Trapezoidal Profiles", unit: "Unit 3 · Trajectory planning",
+  blurb: "Move a joint from start to goal in a set time. Compare cubic, quintic and trapezoidal-velocity (LSPB) profiles: position, velocity, acceleration and jerk, and the peak motor torque each needs.",
+  aim: "To plan a point-to-point <b>joint trajectory</b> with <b>cubic</b> and <b>quintic polynomials</b> and a <b>linear segment with parabolic blends (LSPB)</b>, and to compare their velocity, acceleration and jerk.",
+  theory: `<div class="eq">Cubic (zero end velocities): q = q₀ + Δq(3τ² − 2τ³), τ = t/T; peak velocity 1.5Δq/T, end accelerations ±6Δq/T²</div>
+  <div class="eq">Quintic (zero end velocity and acceleration): q = q₀ + Δq(10τ³ − 15τ⁴ + 6τ⁵); peak velocity 1.875Δq/T</div>
+  <div class="eq">LSPB with blend time t<sub>b</sub>: constant acceleration a = V/t<sub>b</sub>, cruise V = Δq/(T − t<sub>b</sub>)</div>
+  <p>Torque = J<sub>eff</sub> q̈ (load inertia 0.5 kg·m² referred to the joint).</p>`,
+  procedure: ["Set the start and goal angles and the move time.", "Compare the three profiles on the plots.", "Read the peak velocity, acceleration and torque.", "Find the shortest move time for a 30 N·m motor."],
+  params: [{ id: "q0", label: "Start angle", unit: "°", min: -90, max: 90, step: 1, value: 0 }, { id: "qf", label: "Goal angle", unit: "°", min: -90, max: 180, step: 1, value: 90 }, { id: "T", label: "Move time", unit: "s", min: 0.3, max: 4, step: 0.05, value: 1.5 }, { id: "tb", label: "LSPB blend fraction t<sub>b</sub>/T", min: 0.05, max: 0.5, step: 0.01, value: 0.25 }, { id: "show", label: "Animate", type: "seg", options: [["c", "Cubic"], ["q", "Quintic"], ["l", "LSPB"]], value: "q", reset: true }],
+  prof(S, k, t) { const T = S.p.T, d = (S.p.qf - S.p.q0) * Math.PI / 180, q0 = S.p.q0 * Math.PI / 180, u = Math.min(1, Math.max(0, t / T)); if (k === "c") return [q0 + d * (3 * u * u - 2 * u ** 3), d * (6 * u - 6 * u * u) / T, d * (6 - 12 * u) / T ** 2]; if (k === "q") return [q0 + d * (10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5), d * (30 * u * u - 60 * u ** 3 + 30 * u ** 4) / T, d * (60 * u - 180 * u * u + 120 * u ** 3) / T ** 2]; const tb = S.p.tb * T, V = d / (T - tb), a = V / tb; if (t < tb) return [q0 + 0.5 * a * t * t, a * t, a]; if (t < T - tb) return [q0 + 0.5 * a * tb * tb + V * (t - tb), V, 0]; const r = T - t; return [q0 + d - 0.5 * a * r * r, a * r, -a]; },
+  reset(S) { S.t = 0; },
+  compute(S) { const ts = VLab.linspace(0, S.p.T, 400); S.res = {}; ["c", "q", "l"].forEach(k => { const P = ts.map(t => this.prof(S, k, t)); S.res[k] = { v: Math.max(...P.map(p => Math.abs(p[1]))), a: Math.max(...P.map(p => Math.abs(p[2]))) }; S.res[k].tau = 0.5 * S.res[k].a; }); },
+  speeds: [0.25, 1], speed: 0.25,
+  step(S, dt) { S.t += dt; if (S.t > S.p.T + 0.5) S.t = 0; },
+  draw(ctx, w, h, S) { const D = VLab.draw, cx = w * 0.25, cy = h * 0.6, L = Math.min(w * 0.2, h * 0.45), q = this.prof(S, S.p.show, Math.min(S.t, S.p.T))[0]; ctx.strokeStyle = "#cbd5e1"; ctx.setLineDash([4, 4]); [S.p.q0, S.p.qf].forEach(a => { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + L * Math.cos(a * Math.PI / 180), cy - L * Math.sin(a * Math.PI / 180)); ctx.stroke(); }); ctx.setLineDash([]); D.link(ctx, cx, cy, cx + L * Math.cos(q), cy - L * Math.sin(q), "#f59e0b", 14); D.pin(ctx, cx, cy, 8);
+    const x = w * 0.5, r = S.res; D.table(ctx, x, 14, (w * 0.48) / 4, 24, [["profile", "ω max (rad/s)", "α max (rad/s²)", "τ max (N·m)"], ["cubic", r.c.v.toFixed(3), r.c.a.toFixed(2), r.c.tau.toFixed(2)], ["quintic", r.q.v.toFixed(3), r.q.a.toFixed(2), r.q.tau.toFixed(2)], ["LSPB", r.l.v.toFixed(3), r.l.a.toFixed(2), r.l.tau.toFixed(2)]], { hr: true, size: 11 }); },
+  canvasH: 200,
+  readouts: S => [["Joint angle now", (S.cfg.prof(S, S.p.show, Math.min(S.t, S.p.T))[0] * 180 / Math.PI).toFixed(2), "°"]],
+  plots: [{ id: "v", title: "Velocity profiles", make: S => { const ts = VLab.linspace(0, S.p.T, 200); return { xlabel: "t (s)", ylabel: "ω (rad/s)", series: [["c", "cubic"], ["q", "quintic"], ["l", "LSPB"]].map(([k, n]) => ({ name: n, pts: ts.map(t => [t, S.cfg.prof(S, k, t)[1]]) })) }; } }, { id: "a", title: "Acceleration profiles", make: S => { const ts = VLab.linspace(0, S.p.T, 400); return { xlabel: "t (s)", ylabel: "α (rad/s²)", series: [["c", "cubic"], ["q", "quintic"], ["l", "LSPB"]].map(([k, n]) => ({ name: n, pts: ts.map(t => [t, S.cfg.prof(S, k, t)[2]]) })) }; } }],
+  record: { cols: ["Δq (°)", "T (s)", "τ cubic", "τ quintic", "τ LSPB"], dp: [0, 2, 2, 2, 2], row: S => [S.p.qf - S.p.q0, S.p.T, S.res.c.tau, S.res.q.tau, S.res.l.tau] },
+  checks: [{ label: "Peak velocity of the cubic profile", unit: "rad/s", answer: S => S.res.c.v, tol: .01 }, { label: "Peak acceleration of the quintic profile", unit: "rad/s²", answer: S => S.res.q.a, tol: .01 }, { label: "Shortest quintic move time for a 30 N·m motor", unit: "s", answer: S => Math.sqrt(0.5 * 5.7735 * Math.abs(S.p.qf - S.p.q0) * Math.PI / 180 / 30), tol: .02 }],
+  checkNote: "Quintic peak acceleration = 10√3/3 · Δq/T² ≈ 5.7735 Δq/T².",
+  viva: [["Why prefer quintic over cubic?", "Zero start and end acceleration avoids torque jumps and excites less vibration."],
+    ["What is jerk and why limit it?", "Rate of change of acceleration; high jerk excites structural modes and wears gears."],
+    ["Why is LSPB common in industrial controllers?", "It reaches and holds the motor's maximum speed, minimising move time with simple segments."],
+    ["How are multi-joint moves synchronised?", "Scale each joint's profile to the slowest joint's time so all finish together."]]
+});
+
+</script>
+</body></html>

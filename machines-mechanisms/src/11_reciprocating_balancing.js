@@ -1,0 +1,38 @@
+VLab.lab({
+  id: "reciprocating-balancing", no: "11", title: "Balancing of Reciprocating Masses in Multi-Cylinder Engines", unit: "Unit 4 · Balancing",
+  blurb: "Inline engines with 1 to 6 cylinders and different crank arrangements. Primary and secondary forces and couples, and which ones cancel.",
+  aim: "To find the <b>unbalanced primary and secondary forces and couples</b> of inline multi-cylinder engines for different crank arrangements, and to identify the arrangements that are inherently balanced.",
+  theory: `<p>Each cylinder has reciprocating mass m, crank radius r, n = l/r, crank angle offset φ<sub>i</sub> and axial position l<sub>i</sub> (pitch p).</p>
+  <div class="eq">Primary force: F<sub>p</sub>(θ) = mω²r Σ cos(θ + φ<sub>i</sub>) &nbsp;&nbsp; Secondary: F<sub>s</sub>(θ) = (mω²r/n) Σ cos 2(θ + φ<sub>i</sub>)</div>
+  <div class="eq">Primary couple about cylinder 1: C<sub>p</sub>(θ) = mω²r Σ l<sub>i</sub> cos(θ + φ<sub>i</sub>), and similarly for the secondary couple with 2φ<sub>i</sub></div>
+  <p>The maximum of each is mω²r times the length of the corresponding vector sum (the closing side of the force or couple polygon).</p>`,
+  procedure: ["Choose the number of cylinders and a crank arrangement.", "Draw the primary and secondary force and couple polygons (the app shows the vector sums).", "Compute the maximum unbalanced primary and secondary forces and couples.", "Find which arrangement balances everything except the secondary force (e.g. the flat-four 0-180-180-0)."],
+  params: [{ id: "cfg", label: "Engine", type: "select", options: [["1", "Single cylinder"], ["2a", "Twin, cranks at 180°"], ["2b", "Twin, cranks at 0° (parallel)"], ["3", "Three-cylinder, 0-120-240"], ["4a", "Four-cylinder 0-180-180-0"], ["4b", "Four-cylinder 0-90-270-180"], ["6", "Six-cylinder 0-120-240-240-120-0"]], value: "4a" },
+    { id: "m", label: "Reciprocating mass per cylinder", unit: "kg", min: 0.5, max: 5, step: 0.1, value: 1.5 }, { id: "r", label: "Crank radius", unit: "mm", min: 30, max: 80, step: 1, value: 50 },
+    { id: "n", label: "n = l/r", min: 3, max: 6, step: 0.1, value: 4 }, { id: "N", label: "Speed", unit: "rpm", min: 500, max: 6000, step: 100, value: 3000 }, { id: "p", label: "Cylinder pitch", unit: "mm", min: 80, max: 150, step: 5, value: 100 },
+    { id: "th", label: "Crank angle θ (cylinder 1)", unit: "°", min: 0, max: 360, step: 1, value: 0 }],
+  speeds: [10, 40], speed: 10, timeLabel: false,
+  step(S, dt) { S.set("th", Math.round((S.p.th + dt * 6) % 360)); },
+  arr: { "1": [0], "2a": [0, 180], "2b": [0, 0], "3": [0, 120, 240], "4a": [0, 180, 180, 0], "4b": [0, 90, 270, 180], "6": [0, 120, 240, 240, 120, 0] },
+  compute(S) { const ph = this.arr[S.p.cfg].map(d => d * Math.PI / 180), w = 2 * Math.PI * S.p.N / 60, K = S.p.m * w * w * S.p.r / 1000, p = S.p.p / 1000, th = S.p.th * Math.PI / 180, sum = (f, lw) => { let x = 0, y = 0; ph.forEach((a, i) => { const L = lw ? i * p : 1; x += L * Math.cos(f * a); y += L * Math.sin(f * a); }); return [x, y]; };
+    const P = sum(1, 0), Sv = sum(2, 0), Cp = sum(1, 1), Cs = sum(2, 1), mag = v => Math.hypot(v[0], v[1]), inst = (f, lw) => ph.reduce((s, a, i) => s + (lw ? i * p : 1) * Math.cos(f * (th + a)), 0);
+    S.res = { ph, Fp: K * mag(P), Fs: K / S.p.n * mag(Sv), Cp: K * mag(Cp), Cs: K / S.p.n * mag(Cs), fp: K * inst(1, 0), fs: K / S.p.n * inst(2, 0), cp: K * inst(1, 1), cs: K / S.p.n * inst(2, 1), vec: { P, Sv, Cp, Cs } }; },
+  draw(ctx, w, h, S) {
+    const D = VLab.draw, ph = S.res.ph, n = ph.length, th = S.p.th * Math.PI / 180, bw = Math.min(70, (w * 0.5) / n), x0 = 20, base = h * 0.75;
+    ph.forEach((a, i) => { const cx = x0 + bw * (i + 0.5), r = bw * 0.28, ang = th + a, py = base - r * Math.cos(ang) - bw * 0.9; D.box(ctx, cx - bw * 0.3, base - bw * 1.9, bw * 0.6, bw * 1.3, "#f1f5f9", "#94a3b8"); D.box(ctx, cx - bw * 0.28, py - 14, bw * 0.56, 16, "#64748b", "#111"); D.link(ctx, cx, base, cx + r * Math.sin(ang), base - r * Math.cos(ang), "#dc2626", 4); D.link(ctx, cx + r * Math.sin(ang), base - r * Math.cos(ang), cx, py, "#2563eb", 3); D.text(ctx, String(i + 1), cx, base + 20, { align: "center", size: 11 }); D.text(ctx, (ph[i] * 180 / Math.PI).toFixed(0) + "°", cx, base + 36, { align: "center", size: 10, color: "#6b7280" }); });
+    const polys = [["primary force", "P"], ["secondary force", "Sv"], ["primary couple", "Cp"], ["secondary couple", "Cs"]], gx = w * 0.56, cell = Math.min((w - gx) / 2, h / 2) - 6;
+    polys.forEach(([lab, k], j) => { const ox = gx + (j % 2) * cell + cell / 2, oy = (j >> 1) * cell + cell / 2 + 10, f = k === "Sv" || k === "Cs" ? 2 : 1, lw = k[0] === "C"; const P = [[0, 0]]; ph.forEach((a, i) => { const L = lw ? i : 1, q = P[P.length - 1]; P.push([q[0] + L * Math.cos(f * a), q[1] + L * Math.sin(f * a)]); });
+      const xs = P.map(p => p[0]), ys = P.map(p => p[1]), ext = Math.max(1e-9, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), u = cell * 0.62 / ext, mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2, X = p => ox + (p[0] - mx) * u, Y = p => oy - (p[1] - my) * u;
+      ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 1.5; ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); ctx.stroke(); ctx.lineWidth = 1;
+      const e = P[P.length - 1], cl = Math.hypot(e[0], e[1]) > 1e-6; if (cl) D.arrow(ctx, X(e), Y(e), X(P[0]), Y(P[0]), "#dc2626", 2, 7); D.text(ctx, lab + (cl ? "" : " ✓ balanced"), ox, (j >> 1) * cell + 12, { align: "center", size: 11, bold: true, color: cl ? "#b91c1c" : "#15803d" }); });
+  },
+  readouts: S => [["Primary force (now)", S.res.fp.toFixed(1), "N"], ["Secondary force (now)", S.res.fs.toFixed(1), "N"], ["Primary couple (now)", S.res.cp.toFixed(2), "N·m"], ["Secondary couple (now)", S.res.cs.toFixed(2), "N·m"]],
+  plots: [{ id: "f", title: "Unbalanced forces over one revolution", make(S) { const ts = VLab.linspace(0, 360, 181), sv = S.p.th, F = ts.map(t => { S.p.th = t; S.cfg.compute(S); return [S.res.fp, S.res.fs]; }); S.p.th = sv; S.cfg.compute(S); return { xlabel: "θ (°)", ylabel: "force (N)", xlim: [0, 360], series: [{ name: "primary", pts: ts.map((t, i) => [t, F[i][0]]) }, { name: "secondary", pts: ts.map((t, i) => [t, F[i][1]]) }], vlines: [{ x: S.p.th, label: "now" }] }; } }],
+  record: { cols: ["engine", "F<sub>p,max</sub> (N)", "F<sub>s,max</sub> (N)", "C<sub>p,max</sub> (N·m)", "C<sub>s,max</sub> (N·m)"], dp: [null, 1, 1, 2, 2], row: S => [S.p.cfg, S.res.Fp, S.res.Fs, S.res.Cp, S.res.Cs] },
+  checks: [{ label: "Maximum unbalanced primary force", unit: "N", answer: S => S.res.Fp, tol: .02, abs: false }, { label: "Maximum unbalanced secondary force", unit: "N", answer: S => S.res.Fs, tol: .02 }, { label: "Maximum unbalanced primary couple (about cylinder 1)", unit: "N·m", answer: S => S.res.Cp, tol: .02 }, { label: "Maximum unbalanced secondary couple", unit: "N·m", answer: S => S.res.Cs, tol: .02 }],
+  checkNote: "Enter 0 for a quantity that is completely balanced.",
+  viva: [["Why can't a single-cylinder engine's reciprocating mass be fully balanced by a rotating counterweight?", "The counterweight balances the primary force along the line of stroke but introduces an equal unbalanced force perpendicular to it. A compromise (about 2/3 balanced) is used."],
+    ["Which inline engine is inherently balanced for all primary and secondary forces and couples?", "The inline six with cranks 0-120-240-240-120-0."],
+    ["Why does a four-cylinder engine with 0-180-180-0 cranks still vibrate?", "Its secondary forces add up (4mω²r/n at twice engine speed)."],
+    ["What is the purpose of balancer shafts?", "Counter-rotating shafts at twice crank speed cancel the secondary force of four-cylinder engines."]]
+});

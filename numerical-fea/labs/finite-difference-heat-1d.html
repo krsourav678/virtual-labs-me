@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finite Differences: Transient 1D Conduction (Explicit vs Implicit) — Numerical Methods and FEA Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Numerical Methods and FEA";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "finite-difference-heat-1d", no: "3", title: "Finite Differences: Transient 1D Conduction (Explicit vs Implicit)", unit: "Unit 2 · Finite differences",
+  blurb: "March the heat equation in a plate with explicit (FTCS) and implicit (backward Euler) schemes. Push the Fourier number past 0.5 and watch the explicit solution oscillate and explode while the implicit one stays smooth.",
+  aim: "To solve the <b>1D transient heat conduction</b> equation by <b>finite differences</b>, compare <b>explicit</b> and <b>implicit</b> schemes, and verify the explicit <b>stability criterion</b> Fo ≤ ½.",
+  theory: `<div class="eq">∂T/∂t = α ∂²T/∂x²; &nbsp; Fo = αΔt/Δx²</div>
+  <div class="eq">Explicit: T<sub>i</sub><sup>n+1</sup> = T<sub>i</sub><sup>n</sup> + Fo(T<sub>i+1</sub><sup>n</sup> − 2T<sub>i</sub><sup>n</sup> + T<sub>i−1</sub><sup>n</sup>) — stable only if Fo ≤ ½</div>
+  <div class="eq">Implicit: −Fo T<sub>i−1</sub><sup>n+1</sup> + (1 + 2Fo)T<sub>i</sub><sup>n+1</sup> − Fo T<sub>i+1</sub><sup>n+1</sup> = T<sub>i</sub><sup>n</sup> — tridiagonal (Thomas algorithm), unconditionally stable</div>
+  <p>Steel plate 2L = 40 mm, α = 1.2 × 10⁻⁵ m²/s, initially 200 °C, both faces suddenly held at 20 °C. Exact series: θ/θ₀ = Σ 4(−1)ⁿ/((2n+1)π) cos(λₙx/L) exp(−λₙ²αt/L²), λₙ = (2n+1)π/2.</p>`,
+  procedure: ["Choose the number of nodes and the Fourier number.", "Run both schemes; compare the centre temperature with the exact solution.", "Set Fo = 0.6 and observe the explicit scheme.", "Find the error at t = 20 s for several grids."],
+  params: [{ id: "N", label: "Grid intervals across the plate", min: 6, max: 40, step: 2, value: 10, reset: true }, { id: "Fo", label: "Fourier number", min: 0.1, max: 2, step: 0.05, value: 0.4, reset: true }],
+  reset(S) { const N = S.p.N, dx = 0.04 / N, dt = S.p.Fo * dx * dx / 1.2e-5; S.dx = dx; S.dt = dt; S.Te = new Array(N + 1).fill(200); S.Ti = new Array(N + 1).fill(200); S.Te[0] = S.Te[N] = S.Ti[0] = S.Ti[N] = 20; S.t = 0; S.hist = []; S.acc = 0; },
+  exact(x, t) { let s = 0; for (let n = 0; n < 60; n++) { const l = (2 * n + 1) * Math.PI / 2; s += 4 * (-1) ** n / ((2 * n + 1) * Math.PI) * Math.cos(l * x / 0.02) * Math.exp(-l * l * 1.2e-5 * t / 4e-4); } return 20 + 180 * (t > 0 ? s : 1); },
+  compute(S) { if (!S.Te) this.reset(S); const c = S.p.N / 2; S.res = { cE: S.Te[c], cI: S.Ti[c], cX: this.exact(0, S.t), dt: S.dt }; },
+  speeds: [1, 5, 20], speed: 1,
+  step(S, dt) { S.acc += dt; while (S.acc >= S.dt) { S.acc -= S.dt; const N = S.p.N, F = S.p.Fo, E = S.Te, n = E.slice(); for (let i = 1; i < N; i++) n[i] = E[i] + F * (E[i + 1] - 2 * E[i] + E[i - 1]); n.forEach((v, i) => n[i] = Math.max(-1e6, Math.min(1e6, v))); S.Te = n; const a = [], b = [], cc = [], d = []; for (let i = 1; i < N; i++) { a.push(-F); b.push(1 + 2 * F); cc.push(-F); d.push(S.Ti[i] + (i === 1 ? F * 20 : 0) + (i === N - 1 ? F * 20 : 0)); } const m = d.length; for (let i = 1; i < m; i++) { const w = a[i] / b[i - 1]; b[i] -= w * cc[i - 1]; d[i] -= w * d[i - 1]; } const x = new Array(m); x[m - 1] = d[m - 1] / b[m - 1]; for (let i = m - 2; i >= 0; i--) x[i] = (d[i] - cc[i] * x[i + 1]) / b[i]; S.Ti = [20].concat(x, [20]); S.t += S.dt; S.hist.push([S.t, S.Te[N / 2], S.Ti[N / 2], this.exact(0, S.t)]); if (S.t > 60) { S.stop && S.stop(); break; } } },
+  draw(ctx, w, h, S) { const D = VLab.draw, N = S.p.N, X = i => 40 + (w - 80) * i / N, Y = T => h - 30 - (h - 50) * (Math.max(-50, Math.min(250, T)) - 0) / 220; ctx.strokeStyle = "#e2e8f0"; [0, 50, 100, 150, 200].forEach(T => { ctx.beginPath(); ctx.moveTo(40, Y(T)); ctx.lineTo(w - 40, Y(T)); ctx.stroke(); D.text(ctx, String(T), 34, Y(T), { align: "right", size: 9.5 }); });
+    ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k <= 100; k++) { const x = -0.02 + 0.04 * k / 100, xx = 40 + (w - 80) * k / 100; k ? ctx.lineTo(xx, Y(this.exact(x, S.t))) : ctx.moveTo(xx, Y(this.exact(x, S.t))); } ctx.stroke(); ctx.lineWidth = 1;
+    [[S.Te, "#dc2626"], [S.Ti, "#2563eb"]].forEach(([T, c]) => { ctx.strokeStyle = c; ctx.beginPath(); T.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))); ctx.stroke(); T.forEach((v, i) => { ctx.fillStyle = c; ctx.fillRect(X(i) - 2.5, Y(v) - 2.5, 5, 5); }); });
+    D.text(ctx, "t = " + S.t.toFixed(2) + " s  (Δt = " + S.dt.toFixed(3) + " s)   black: exact, red: explicit, blue: implicit", 44, 14, { size: 11.5, bold: true }); if (S.p.Fo > 0.5) D.text(ctx, "Fo > ½: explicit scheme unstable", w - 44, 32, { align: "right", size: 12, bold: true, color: "#b91c1c" }); },
+  canvasH: 240,
+  readouts: S => [["Centre: explicit", S.res.cE.toFixed(3), "°C"], ["Centre: implicit", S.res.cI.toFixed(3), "°C"], ["Centre: exact", S.res.cX.toFixed(3), "°C"], ["Time step", S.dt.toFixed(4), "s"]],
+  plots: [{ id: "c", title: "Centre temperature vs time", make: S => ({ xlabel: "t (s)", ylabel: "T centre (°C)", ylim: [0, 220], series: [{ name: "exact", color: "#111", pts: S.hist.map(p => [p[0], p[3]]) }, { name: "explicit", pts: S.hist.map(p => [p[0], Math.max(-10, Math.min(230, p[1]))]) }, { name: "implicit", pts: S.hist.map(p => [p[0], p[2]]) }] }) }],
+  record: { cols: ["N", "Fo", "t (s)", "explicit", "implicit", "exact"], dp: [0, 2, 2, 3, 3, 3], row: S => [S.p.N, S.p.Fo, S.t, S.res.cE, S.res.cI, S.res.cX] },
+  checks: [{ label: "Exact centre temperature at the current time", unit: "°C", answer: S => S.res.cX, tol: .005 }, { label: "Time step for this grid and Fo", unit: "s", answer: S => S.dt, tol: .01 }, { label: "Largest stable explicit Δt on this grid", unit: "s", answer: S => 0.5 * S.dx * S.dx / 1.2e-5, tol: .01 }],
+  viva: [["Why does the explicit scheme become unstable above Fo = ½?", "The new nodal temperature gets a negative weight on its old value, so errors are amplified and alternate in sign."],
+    ["Why is the implicit scheme preferred for long transients?", "Large time steps are allowed without instability."],
+    ["Does unconditional stability mean any Δt is accurate?", "No: large Δt is stable but inaccurate (first-order in time)."],
+    ["What is Crank–Nicolson?", "The average of explicit and implicit schemes: second-order in time and unconditionally stable."]]
+});
+
+</script>
+</body></html>

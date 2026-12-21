@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inverse Kinematics: Elbow-Up and Elbow-Down Solutions — Robotic System Design Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Robotic System Design";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "inverse-kinematics-2r", no: "2", title: "Inverse Kinematics: Elbow-Up and Elbow-Down Solutions", unit: "Unit 1 · Kinematics",
+  blurb: "Drag the target point and the arm follows using the closed-form inverse kinematics. Switch between elbow-up and elbow-down, and compare with an iterative Jacobian-based solver.",
+  aim: "To solve the <b>inverse kinematics</b> of a 2R planar arm analytically (both <b>elbow configurations</b>) and numerically (<b>Newton–Raphson with the Jacobian</b>), and to check reachability.",
+  theory: `<div class="eq">cos θ₂ = (x² + y² − L₁² − L₂²)/(2L₁L₂), &nbsp; θ₂ = ±acos(·) (elbow down/up)</div>
+  <div class="eq">θ₁ = atan2(y, x) − atan2(L₂ sin θ₂, L₁ + L₂ cos θ₂)</div>
+  <div class="eq">Numerical: Δθ = J⁻¹(x<sub>target</sub> − f(θ)), iterate until the error is small</div>
+  <p>If |cos θ₂| > 1 the point is outside the workspace and has no solution.</p>`,
+  procedure: ["Tap or drag on the canvas to set the target (or use the sliders).", "Read θ₁, θ₂ for both elbow solutions; verify by forward kinematics.", "Run the numerical solver and count its iterations.", "Move the target outside the workspace and observe."],
+  params: [{ id: "xt", label: "Target x", unit: "m", min: -1, max: 1, step: 0.01, value: 0.5 }, { id: "yt", label: "Target y", unit: "m", min: -1, max: 1, step: 0.01, value: 0.4 }, { id: "el", label: "Elbow", type: "seg", options: [["d", "Elbow down (θ₂ > 0)"], ["u", "Elbow up (θ₂ < 0)"]], value: "d" }],
+  L1: 0.6, L2: 0.4,
+  ik(x, y, s) { const c = (x * x + y * y - this.L1 ** 2 - this.L2 ** 2) / (2 * this.L1 * this.L2); if (Math.abs(c) > 1) return null; const t2 = s * Math.acos(c), t1 = Math.atan2(y, x) - Math.atan2(this.L2 * Math.sin(t2), this.L1 + this.L2 * Math.cos(t2)); return [t1, t2]; },
+  compute(S) { const x = S.p.xt, y = S.p.yt, sol = this.ik(x, y, S.p.el === "d" ? 1 : -1), other = this.ik(x, y, S.p.el === "d" ? -1 : 1); let th = [0.3, 0.3], it = 0, err = 1; for (; it < 50 && err > 1e-10; it++) { const [a, b] = th, fx = this.L1 * Math.cos(a) + this.L2 * Math.cos(a + b), fy = this.L1 * Math.sin(a) + this.L2 * Math.sin(a + b), J = [[-this.L1 * Math.sin(a) - this.L2 * Math.sin(a + b), -this.L2 * Math.sin(a + b)], [this.L1 * Math.cos(a) + this.L2 * Math.cos(a + b), this.L2 * Math.cos(a + b)]], d = VLab.solve(J, [x - fx, y - fy]); if (!d) break; const lam = Math.min(1, 0.3 / Math.max(1e-9, Math.hypot(d[0], d[1]))); th = [a + lam * d[0], b + lam * d[1]]; err = Math.hypot(x - fx, y - fy); } S.res = { sol, other, num: th, it, err }; },
+  onPointer(S, x, y, type) { if (type === "up") return; const w = S.W, h = S.H, sc = Math.min(w * 0.6, h) / 2.2, cx = w * 0.32, cy = h / 2; S.set("xt", Math.max(-1, Math.min(1, +((x - cx) / sc).toFixed(2)))); S.set("yt", Math.max(-1, Math.min(1, +((cy - y) / sc).toFixed(2)))); S.update(); },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, sc = Math.min(w * 0.6, h) / 2.2, cx = w * 0.32, cy = h / 2; ctx.strokeStyle = "#cbd5e1"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(cx, cy, 1.0 * sc, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, 0.2 * sc, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    const arm = (s, col, wd) => { if (!s) return; const ex = cx + this.L1 * Math.cos(s[0]) * sc, ey = cy - this.L1 * Math.sin(s[0]) * sc, tx = ex + this.L2 * Math.cos(s[0] + s[1]) * sc, ty = ey - this.L2 * Math.sin(s[0] + s[1]) * sc; D.link(ctx, cx, cy, ex, ey, col, wd); D.link(ctx, ex, ey, tx, ty, col, wd - 2); D.pin(ctx, ex, ey, 4); }; ctx.globalAlpha = 0.3; arm(q.other, "#64748b", 10); ctx.globalAlpha = 1; arm(q.sol, "#f59e0b", 12); D.pin(ctx, cx, cy, 7);
+    ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2; const X = cx + S.p.xt * sc, Y = cy - S.p.yt * sc; ctx.beginPath(); ctx.moveTo(X - 8, Y); ctx.lineTo(X + 8, Y); ctx.moveTo(X, Y - 8); ctx.lineTo(X, Y + 8); ctx.stroke(); ctx.lineWidth = 1;
+    const x = w * 0.68; if (q.sol) { D.text(ctx, "θ₁ = " + (q.sol[0] * 180 / Math.PI).toFixed(3) + "°", x, 34, { size: 14, bold: true, color: "#c2410c" }); D.text(ctx, "θ₂ = " + (q.sol[1] * 180 / Math.PI).toFixed(3) + "°", x, 58, { size: 14, bold: true, color: "#c2410c" }); D.text(ctx, "numerical: " + q.it + " iterations", x, 84, { size: 12 }); } else D.text(ctx, "target unreachable", x, 40, { size: 15, bold: true, color: "#b91c1c" }); D.text(ctx, "tap the canvas to move the target", x, h - 14, { size: 11 }); },
+  canvasH: 300,
+  readouts: S => [["Analytical θ₁, θ₂", S.res.sol ? S.res.sol.map(v => (v * 180 / Math.PI).toFixed(3)).join(", ") : "none", "°"], ["Other elbow", S.res.other ? S.res.other.map(v => (v * 180 / Math.PI).toFixed(3)).join(", ") : "none", "°"], ["Numerical (from 0.3, 0.3 rad)", S.res.num.map(v => (((v * 180 / Math.PI) + 540) % 360 - 180).toFixed(3)).join(", "), "°"], ["Numerical iterations / residual", S.res.it + " / " + S.res.err.toExponential(1)]],
+  record: { cols: ["x", "y", "elbow", "θ₁", "θ₂"], dp: [2, 2, null, 3, 3], row: S => S.res.sol ? [S.p.xt, S.p.yt, S.p.el, S.res.sol[0] * 180 / Math.PI, S.res.sol[1] * 180 / Math.PI] : null },
+  checks: [{ label: "θ₂ for the chosen elbow", unit: "°", answer: S => S.res.sol ? S.res.sol[1] * 180 / Math.PI : NaN, tol: .1, abs: true, unavailable: "target unreachable" }, { label: "θ₁ for the chosen elbow", unit: "°", answer: S => S.res.sol ? S.res.sol[0] * 180 / Math.PI : NaN, tol: .1, abs: true, unavailable: "target unreachable" }],
+  checkNote: "L₁ = 0.6 m, L₂ = 0.4 m.",
+  viva: [["Why does a 2R arm usually have two IK solutions?", "The triangle formed by the links and the target can be flipped about the base–target line."],
+    ["When is there only one solution?", "At the workspace boundary, where the arm is fully stretched or folded (θ₂ = 0 or 180°)."],
+    ["Why use atan2 instead of atan?", "It returns the correct quadrant using the signs of both arguments."],
+    ["When are numerical IK methods needed?", "For arms without closed-form solutions or redundant arms (more joints than task dimensions)."]]
+});
+
+</script>
+</body></html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two-Stage Reciprocating Air Compressor — Thermodynamics Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Thermodynamics";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "two-stage-air-compressor", no: "19", title: "Two-Stage Reciprocating Air Compressor", unit: "Unit 5 · Refrigeration, psychrometry and compressors", std: true,
+  blurb: "LP and HP cylinders with an intercooler. Free air delivered, volumetric, isothermal and overall efficiencies against delivery pressure.",
+  aim: "To determine the <b>free air delivered</b>, <b>volumetric efficiency</b> and <b>isothermal efficiency</b> of a two-stage reciprocating air compressor at different delivery pressures.",
+  theory: `<p>LP cylinder: bore 70 mm, stroke 85 mm (single acting); HP cylinder: bore 50 mm, stroke 85 mm; speed about 750 rpm. Air enters through an orifice (d = 20 mm, C<sub>d</sub> = 0.62) on an air box with a water manometer. The motor input is read from an energy meter (1200 rev/kWh) and the motor efficiency is taken as 85%.</p>
+  <div class="eq">FAD: V̇<sub>a</sub> = C<sub>d</sub>A√(2gh<sub>w</sub>ρ<sub>w</sub>/ρ<sub>a</sub>) (at room conditions) &nbsp;&nbsp; V̇<sub>s</sub> = (π/4)D<sub>LP</sub>²L N/60</div>
+  <div class="eq">η<sub>vol</sub> = V̇<sub>a</sub>/V̇<sub>s</sub> &nbsp;&nbsp; Isothermal power P<sub>iso</sub> = p₁V̇<sub>a</sub> ln(p₂/p₁) &nbsp;&nbsp; η<sub>iso</sub> = P<sub>iso</sub>/P<sub>shaft</sub></div>
+  <p class="note">Volumetric efficiency falls as the delivery pressure rises, because the gas trapped in the clearance re-expands and occupies more of the stroke. Intercooling brings the second stage closer to isothermal compression.</p>`,
+  procedure: ["Start the compressor with the receiver outlet open. Close it until the receiver reaches 2 bar, then hold the pressure with the outlet valve.", "Record speed, receiver pressure, manometer h<sub>w</sub>, the time for 10 energy-meter revolutions, and the intercooler temperatures.", "Repeat at 3, 4, 5, 6 and 7 bar.", "Compute FAD, η<sub>vol</sub>, P<sub>iso</sub>, shaft power and η<sub>iso</sub>. Plot them against pressure."],
+  hidden: r => ({ c: r.range(0.04, 0.06), em: r.range(0.75, 0.85), n: r.range(1.25, 1.32) }),
+  params: [{ id: "pd", label: "Receiver pressure (gauge)", unit: "bar", min: 1, max: 8, step: 0.5, value: 4 }, { id: "ic", label: "Intercooler water", type: "seg", options: [["on", "On"], ["off", "Off"]], value: "on" }],
+  compute(S) { const p1 = 101.3, p3 = S.p.pd * 100 + p1, pi = Math.sqrt(p1 * p3), n = S.h.n, N = 750 - 8 * S.p.pd, Vs = Math.PI / 4 * 0.07 ** 2 * 0.085 * N / 60, ev = Math.max(0.2, 1 - S.h.c * (Math.pow(pi / p1, 1 / n) - 1) - 0.04), Va = ev * Vs, rhoa = p1 / (0.287 * 303), ma = rhoa * Va;
+    const T1 = 303, T2 = T1 * Math.pow(pi / p1, (n - 1) / n), Ti = S.p.ic === "on" ? 308 : T2 - 15, T4 = Ti * Math.pow(p3 / pi, (n - 1) / n), Wind = ma * 1.005 * (n / (n - 1) * 0.287 / 1.005 * 3.5 / 3.5) * 0 + n / (n - 1) * ma * 0.287 * (T1 * (Math.pow(pi / p1, (n - 1) / n) - 1) + Ti * (Math.pow(p3 / pi, (n - 1) / n) - 1)), Psh = Wind / S.h.em, Pin = Psh / 0.85;
+    const Pis = p1 * Va * Math.log(p3 / p1), Ao = Math.PI * 0.0001, hw = (Va / (0.62 * Ao)) ** 2 * rhoa / (2 * 9.81 * 1000);
+    S.res = { N, Vs, Va, ev, Pis, Psh, Pin, hw, t10: 10 * 3600 / (1200 * Pin), T2: T2 - 273.15, Ti: Ti - 273.15, T4: T4 - 273.15, pi }; },
+  speeds: [1], timeLabel: false, step(S, dt) { S.t += dt; },
+  draw(ctx, w, h, S) {
+    const D = VLab.draw, r = S.res, a = S.t * r.N / 60 * 2 * Math.PI * 0.03;
+    [[w * 0.15, 52, "LP"], [w * 0.38, 38, "HP"]].forEach(([x, bw, l], i) => { const off = 20 * Math.sin(a + i * Math.PI); D.box(ctx, x - bw / 2, 30, bw, 100, "#e2e8f0", "#475569", 2); D.box(ctx, x - bw / 2 + 2, 70 + off, bw - 4, 18, "#64748b", "#111"); D.text(ctx, l, x, 20, { align: "center", size: 12, bold: true }); });
+    D.box(ctx, w * 0.22, 150, w * 0.14, 30, S.p.ic === "on" ? "#bfdbfe" : "#e5e7eb", "#475569"); D.text(ctx, "intercooler", w * 0.29, 194, { align: "center", size: 10.5 });
+    ctx.fillStyle = "#cbd5e1"; ctx.beginPath(); ctx.ellipse(w * 0.62, 110, 40, 70, 0, 0, 7); ctx.fill(); ctx.strokeStyle = "#475569"; ctx.stroke(); D.text(ctx, "receiver", w * 0.62, 110, { align: "center", size: 11 });
+    const x = w * 0.75; [["Receiver", S.p.pd.toFixed(1) + " bar(g)"], ["Speed", r.N.toFixed(0) + " rpm"], ["Manometer", (r.hw * 1000).toFixed(1) + " mm"], ["10 rev in", r.t10.toFixed(1) + " s"], ["T after LP", r.T2.toFixed(0) + " °C"], ["T after cooler", r.Ti.toFixed(0) + " °C"], ["T after HP", r.T4.toFixed(0) + " °C"]].forEach(([k, v], i) => { D.text(ctx, k, x, 24 + i * 22, { size: 11, color: "#6b7280" }); D.text(ctx, v, x + 90, 24 + i * 22, { size: 12, bold: true, color: "#c2410c" }); });
+  },
+  readouts: S => [["Receiver pressure", S.p.pd, "bar(g)"], ["Speed", S.res.N.toFixed(0), "rpm"], ["Manometer h<sub>w</sub>", (S.res.hw * 1000).toFixed(1), "mm"], ["Energy meter 10 rev", S.res.t10.toFixed(1), "s"]],
+  plots: [{ id: "e", title: "Efficiencies vs delivery pressure (your readings)", make(S) { const pts = S.rows.map(r => S.cfg.red(r)); return { xlabel: "p (bar g)", ylabel: "%", ylim: [0, 100], series: [{ name: "η_vol", type: "scatter", pts: pts.map(p => [p.p, 100 * p.ev]) }, { name: "η_iso", type: "scatter", marker: "square", pts: pts.map(p => [p.p, 100 * p.ei]) }] }; } }],
+  red(r) { const Va = 0.62 * Math.PI * 1e-4 * Math.sqrt(2 * 9.81 * r[2] / 1000 * 1000 / 1.165), Vs = Math.PI / 4 * 0.0049 * 0.085 * r[1] / 60, Pin = 10 * 3600 / (1200 * r[3]), Psh = 0.85 * Pin, Pis = 101.3 * Va * Math.log((r[0] * 100 + 101.3) / 101.3); return { p: r[0], Va, ev: Va / Vs, Psh, ei: Pis / Psh }; },
+  record: { cols: ["p (bar g)", "N (rpm)", "h<sub>w</sub> (mm)", "t<sub>10 rev</sub> (s)"], dp: [1, 0, 1, 1], row: S => [S.p.pd, VLab.meas(S.res.N, 2, 1), VLab.meas(S.res.hw * 1000, .3, .5), VLab.meas(S.res.t10, .2, .1)] },
+  checks: [{ label: "Free air delivered (last reading)", unit: "m³/min", answer: S => S.rows.length ? S.cfg.red(S.rows.at(-1)).Va * 60 : NaN, tol: .03 }, { label: "Volumetric efficiency (last reading)", unit: "", answer: S => S.rows.length ? S.cfg.red(S.rows.at(-1)).ev : NaN, tol: .04 }, { label: "Isothermal efficiency (last reading)", unit: "", answer: S => S.rows.length ? S.cfg.red(S.rows.at(-1)).ei : NaN, tol: .05 }],
+  viva: [["Why is multi-staging with intercooling used?", "It cuts total work (approaching isothermal), lowers delivery temperature, and improves volumetric efficiency at high pressure ratios."],
+    ["What is the optimum intermediate pressure?", "√(p₁p₃) for perfect intercooling, which gives equal work in each stage."],
+    ["Why does clearance volume reduce volumetric efficiency?", "Air left in the clearance at delivery pressure re-expands before fresh air can enter, using up part of the suction stroke."],
+    ["What is FAD?", "The volume flow of air delivered, referred to the intake (atmospheric) conditions."]]
+});
+
+</script>
+</body></html>

@@ -1,0 +1,30 @@
+VLab.lab({
+  id: "root-locus", no: "5", title: "Root Locus: How Gain Moves the Closed-Loop Poles", unit: "Unit 3 · Stability",
+  blurb: "Pick an open-loop transfer function and slide the gain K. The closed-loop poles trace the root locus; watch the response change and find the gain at which the system goes unstable.",
+  aim: "To plot the <b>root locus</b> of a unity-feedback system, determine the <b>range of K for stability</b>, and select K for a desired damping ratio.",
+  theory: `<p>Closed-loop characteristic equation: 1 + K G(s)H(s) = 0, i.e. D(s) + K N(s) = 0. As K goes from 0 to ∞, each pole starts at an open-loop pole and ends at an open-loop zero (or at infinity along asymptotes).</p>
+  <div class="eq">Asymptote angles: (2q + 1)180°/(n − m), &nbsp; centroid σ = (Σ poles − Σ zeros)/(n − m)</div>
+  <p>The gain at which the locus crosses the imaginary axis (from the Routh array) is the <b>critical gain</b>; the crossing frequency is the frequency of sustained oscillation.</p>`,
+  procedure: ["Choose the open-loop transfer function.", "Slide K and watch the closed-loop poles move. Note where they become complex and where they cross into the right half-plane.", "Find the critical gain and the oscillation frequency. Check with the Routh criterion.", "Find K for ζ = 0.5 (poles on the 60° line)."],
+  params: [{ id: "g", label: "Open-loop G(s)", type: "select", options: [["a", "K/[s(s+1)(s+3)]"], ["b", "K/[s(s+2)(s+4)(s+6)]"], ["c", "K(s+2)/[s(s+1)(s+5)]"], ["d", "K/[(s+1)(s²+2s+5)]"]], value: "a" }, { id: "K", label: "Gain K", min: 0.01, max: 300, step: 0.01, value: 2 }],
+  G: { a: [[1], [1, 4, 3, 0]], b: [[1], [1, 12, 44, 48, 0]], c: [[1, 2], [1, 6, 5, 0]], d: [[1], [1, 3, 7, 5]] },
+  poles(S, K) { const [n, d] = this.G[S.p.g]; return VLab.roots(VLab.polyadd(d, n.map(c => c * K))); },
+  compute(S) { const [n, d] = this.G[S.p.g], P = this.poles(S, S.p.K), stable = P.every(p => p[0] < -1e-9); let Kc = Infinity, wc = 0; for (let K = 0.01; K < 2000; K *= 1.01) { if (this.poles(S, K).some(p => p[0] >= 0)) { let lo = K / 1.01, hi = K; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (this.poles(S, m).some(p => p[0] >= 0)) hi = m; else lo = m; } Kc = (lo + hi) / 2; wc = Math.max(...this.poles(S, Kc).map(p => Math.abs(p[1]))); break; } }
+    let Kz = NaN; for (let K = 0.01; K < Math.min(Kc, 2000); K *= 1.002) { const c = this.poles(S, K).filter(p => p[1] > 1e-6).sort((a, b) => b[0] - a[0])[0]; if (c && -c[0] / Math.hypot(c[0], c[1]) <= 0.5) { Kz = K > 0.011 ? K : NaN; break; } }
+    const y = stable ? VLab.tfsim(n.map(c => c * S.p.K), VLab.polyadd(d, n.map(c => c * S.p.K)), () => 1, 20, 0.01) : null; S.res = { P, stable, Kc, wc, Kz, y }; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, cx = w * 0.6, cy = h / 2, sc = Math.min(w, h) / 18, X = r => cx + r * sc, Y = i => cy - i * sc;
+    ctx.strokeStyle = "#cbd5e1"; ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke(); ctx.fillStyle = "rgba(239,68,68,.06)"; ctx.fillRect(cx, 0, w - cx, h); ctx.strokeStyle = "#9ca3af"; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 9 * sc, cy - 9 * sc * Math.tan(Math.PI / 3)); ctx.moveTo(cx, cy); ctx.lineTo(cx - 9 * sc, cy + 9 * sc * Math.tan(Math.PI / 3)); ctx.stroke(); ctx.setLineDash([]); D.text(ctx, "ζ = 0.5", X(-3.2), Y(5.6), { size: 10, color: "#6b7280" });
+    ctx.fillStyle = "#93c5fd"; for (let K = 0.005; K < 3000; K *= 1.03) this.poles(S, K).forEach(p => { ctx.fillRect(X(p[0]) - 1, Y(p[1]) - 1, 2, 2); });
+    const [n, d] = this.G[S.p.g]; VLab.roots(d.slice()).forEach(p => { ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(p[0]) - 5, Y(p[1]) - 5); ctx.lineTo(X(p[0]) + 5, Y(p[1]) + 5); ctx.moveTo(X(p[0]) + 5, Y(p[1]) - 5); ctx.lineTo(X(p[0]) - 5, Y(p[1]) + 5); ctx.stroke(); ctx.lineWidth = 1; }); if (n.length > 1) VLab.roots(n.slice()).forEach(p => { ctx.strokeStyle = "#111"; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 5, 0, 7); ctx.stroke(); });
+    q.P.forEach(p => { ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 6, 0, 7); ctx.fill(); });
+    D.text(ctx, q.stable ? "STABLE" : "UNSTABLE", 12, 20, { size: 15, bold: true, color: q.stable ? "#15803d" : "#b91c1c" }); D.text(ctx, "×: open-loop poles  ○: zeros  ●: closed-loop poles at this K", 12, h - 10, { size: 10.5, color: "#6b7280" }); },
+  canvasH: 300,
+  readouts: S => [["Closed-loop poles", S.res.P.map(p => p[0].toFixed(2) + (p[1] ? (p[1] > 0 ? "+" : "−") + Math.abs(p[1]).toFixed(2) + "j" : "")).join(", ")], ["Critical gain", isFinite(S.res.Kc) ? S.res.Kc.toFixed(3) : "none (always stable)"]],
+  plots: [{ id: "y", title: "Closed-loop unit-step response", make: S => S.res.y ? { xlabel: "t (s)", ylabel: "y", series: [{ name: "y", pts: S.res.y.filter((_, i) => i % 4 === 0) }] } : { xlabel: "t", ylabel: "y", series: [] } }],
+  record: { cols: ["G", "K", "stable?"], dp: [null, 3, null], row: S => [S.p.g, S.p.K, S.res.stable ? "yes" : "no"] },
+  checks: [{ label: "Critical gain K<sub>c</sub>", unit: "", answer: S => S.res.Kc, tol: .01, unavailable: "always stable" }, { label: "Frequency of oscillation at K<sub>c</sub>", unit: "rad/s", answer: S => isFinite(S.res.Kc) ? S.res.wc : NaN, tol: .01, unavailable: "always stable" }, { label: "K for dominant poles with ζ = 0.5", unit: "", answer: S => S.res.Kz, tol: .03, unavailable: "open-loop poles already have ζ < 0.5" }],
+  viva: [["Where does the root locus start and end?", "It starts at the open-loop poles (K = 0) and ends at the open-loop zeros or at infinity (K → ∞)."],
+    ["How does adding a zero affect the locus?", "It pulls the locus to the left, improving stability (like derivative action)."],
+    ["Why is the ζ = 0.5 line useful?", "Poles on it give about 16% overshoot, a common design target."],
+    ["How does the Routh array give the critical gain?", "The gain that makes a row of the array zero, with the auxiliary equation giving the crossing frequency."]]
+});

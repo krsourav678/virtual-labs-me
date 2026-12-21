@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Denavit–Hartenberg Parameters: SCARA and 3R Arms — Robotic System Design Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Robotic System Design";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "dh-parameters-scara", no: "3", title: "Denavit–Hartenberg Parameters: SCARA and 3R Arms", unit: "Unit 1 · Kinematics",
+  blurb: "Build the DH table for a SCARA robot or a 3R articulated arm, multiply the link transforms and read the full 4×4 end-effector pose. A 3D view shows each frame.",
+  aim: "To assign frames by the <b>Denavit–Hartenberg convention</b>, write the <b>DH table</b>, and compute the end-effector <b>homogeneous transformation</b> for a SCARA and an articulated arm.",
+  theory: `<div class="eq">ⁱ⁻¹Tᵢ = Rot(z, θᵢ)·Trans(z, dᵢ)·Trans(x, aᵢ)·Rot(x, αᵢ)</div>
+  <div class="eq">= [[cθ, −sθcα, sθsα, a cθ], [sθ, cθcα, −cθsα, a sθ], [0, sα, cα, d], [0, 0, 0, 1]]</div>
+  <p>SCARA (RRP): (θ₁, d₁ = 0.4, a₁ = 0.35, α₁ = 0), (θ₂, 0, a₂ = 0.25, α₂ = 180°), (0, d₃, 0, 0). 3R articulated: (θ₁, 0.3, 0, 90°), (θ₂, 0, 0.4, 0), (θ₃, 0, 0.3, 0).</p>`,
+  procedure: ["Select the robot and set the joint variables.", "Write the DH table and compute each ⁱ⁻¹Tᵢ.", "Multiply to get ⁰T₃; compare with the matrix shown.", "Check the position against the 3D view."],
+  params: [{ id: "r", label: "Robot", type: "seg", options: [["s", "SCARA (RRP)"], ["a", "Articulated 3R"]], value: "s" }, { id: "q1", label: "Joint 1 θ₁", unit: "°", min: -180, max: 180, step: 1, value: 30 }, { id: "q2", label: "Joint 2 θ₂", unit: "°", min: -150, max: 150, step: 1, value: 45 }, { id: "q3", label: "Joint 3 (d₃ in mm for SCARA, θ₃ in ° for 3R)", min: -150, max: 200, step: 1, value: 100 }, { id: "view", label: "View rotation", unit: "°", min: 0, max: 360, step: 5, value: 35 }],
+  A(th, d, a, al) { const c = Math.cos(th), s = Math.sin(th), ca = Math.cos(al), sa = Math.sin(al); return [[c, -s * ca, s * sa, a * c], [s, c * ca, -c * sa, a * s], [0, sa, ca, d], [0, 0, 0, 1]]; },
+  mul(A, B) { return A.map((r, i) => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0))); },
+  table(S) { const r = Math.PI / 180; return S.p.r === "s" ? [[S.p.q1 * r, 0.4, 0.35, 0], [S.p.q2 * r, 0, 0.25, Math.PI], [0, Math.max(0, S.p.q3) / 1000, 0, 0]] : [[S.p.q1 * r, 0.3, 0, Math.PI / 2], [S.p.q2 * r, 0, 0.4, 0], [S.p.q3 * r, 0, 0.3, 0]]; },
+  compute(S) { const tb = this.table(S); let T = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]; const fr = [T]; tb.forEach(p => { T = this.mul(T, this.A(...p)); fr.push(T); }); S.res = { tb, T, fr }; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, v = S.p.view * Math.PI / 180, sc = Math.min(w * 0.45, h) * 1.1, cx = w * 0.25, cy = h * 0.8, P = p => [cx + (p[0] * Math.cos(v) - p[1] * Math.sin(v)) * sc, cy - (p[2] + 0.35 * (p[0] * Math.sin(v) + p[1] * Math.cos(v))) * sc]; ctx.strokeStyle = "#e2e8f0"; for (let i = -4; i <= 4; i++) { const a = P([i * 0.1, -0.4, 0]), b = P([i * 0.1, 0.4, 0]), c = P([-0.4, i * 0.1, 0]), d = P([0.4, i * 0.1, 0]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.moveTo(...c); ctx.lineTo(...d); ctx.stroke(); }
+    const pts = q.fr.map(T => [T[0][3], T[1][3], T[2][3]]); if (S.p.r === "s") pts.splice(1, 0, [0, 0, 0.4]); else pts.splice(1, 0, [0, 0, 0.3]); pts.unshift([0, 0, 0]); ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath(); pts.forEach((p, i) => { const [x, y] = P(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); ctx.lineWidth = 1; ctx.lineCap = "butt";
+    q.fr.forEach((T, k) => { const o = [T[0][3], T[1][3], T[2][3]]; [["#dc2626", 0], ["#16a34a", 1], ["#2563eb", 2]].forEach(([c, j]) => { const e = [o[0] + 0.08 * T[0][j], o[1] + 0.08 * T[1][j], o[2] + 0.08 * T[2][j]]; D.arrow(ctx, ...P(o), ...P(e), c, 1.5, 5); }); D.text(ctx, String(k), P(o)[0] - 10, P(o)[1] - 6, { size: 10, bold: true }); });
+    const x0 = w * 0.52; D.text(ctx, "DH table (θ, d, a, α)", x0, 16, { size: 11.5, bold: true }); D.table(ctx, x0, 22, (w * 0.46) / 5, 20, [["i", "θ (°)", "d (m)", "a (m)", "α (°)"]].concat(q.tb.map((p, i) => [String(i + 1), (p[0] * 180 / Math.PI).toFixed(1), p[1].toFixed(3), p[2].toFixed(3), (p[3] * 180 / Math.PI).toFixed(0)])), { hr: true, size: 10.5 }); D.text(ctx, "⁰T₃", x0, 124, { size: 11.5, bold: true }); D.table(ctx, x0, 130, (w * 0.46) / 4, 20, q.T.map(r => r.map(v => (Math.abs(v) < 5e-12 ? 0 : v).toFixed(4))), { size: 10.5 }); },
+  canvasH: 280,
+  readouts: S => [["End-effector position", S.res.T.slice(0, 3).map(r => r[3].toFixed(4)).join(", "), "m"]],
+  record: { cols: ["robot", "q₁", "q₂", "q₃", "x", "y", "z"], dp: [null, 0, 0, 0, 4, 4, 4], row: S => [S.p.r, S.p.q1, S.p.q2, S.p.q3, S.res.T[0][3], S.res.T[1][3], S.res.T[2][3]] },
+  checks: [{ label: "End-effector x", unit: "m", answer: S => S.res.T[0][3], tol: .002, abs: true }, { label: "End-effector y", unit: "m", answer: S => S.res.T[1][3], tol: .002, abs: true }, { label: "End-effector z", unit: "m", answer: S => S.res.T[2][3], tol: .002, abs: true }],
+  viva: [["Why does DH need only four parameters per link?", "Choosing z along the joint axis and x along the common normal removes two of the six degrees of freedom."],
+    ["What is the joint variable for a prismatic joint?", "dᵢ (the offset along zᵢ₋₁)."],
+    ["Why are SCARA robots popular for assembly?", "Stiff vertically, compliant horizontally, fast pick-and-place over a planar workspace."],
+    ["What do the first three columns of ⁰T₃ give?", "The orientation (rotation matrix) of the end-effector frame."]]
+});
+
+</script>
+</body></html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mohr&#x27;s Circle and the Strain Rosette — Strength of Materials Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Strength of Materials";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "mohrs-circle-strain-rosette", no: "12", title: "Mohr's Circle and the Strain Rosette", unit: "Unit 4 · Stress analysis",
+  blurb: "Rotate a stressed element and watch its point move round Mohr's circle. Then read a 0°–45°–90° rosette on a loaded bracket and find the principal stresses.",
+  aim: "To find <b>principal stresses</b>, their directions and the <b>maximum shear stress</b> using <b>Mohr's circle</b>, and to obtain them experimentally from a <b>rectangular strain rosette</b>.",
+  theory: `<div class="eq">σ<sub>1,2</sub> = (σ<sub>x</sub> + σ<sub>y</sub>)/2 ± √[((σ<sub>x</sub> − σ<sub>y</sub>)/2)² + τ<sub>xy</sub>²], &nbsp; tan 2θ<sub>p</sub> = 2τ<sub>xy</sub>/(σ<sub>x</sub> − σ<sub>y</sub>)</div>
+  <div class="eq">Rotated element: σ<sub>θ</sub> = (σ<sub>x</sub>+σ<sub>y</sub>)/2 + (σ<sub>x</sub>−σ<sub>y</sub>)/2 cos 2θ + τ<sub>xy</sub> sin 2θ, &nbsp; τ<sub>θ</sub> = −(σ<sub>x</sub>−σ<sub>y</sub>)/2 sin 2θ + τ<sub>xy</sub> cos 2θ</div>
+  <p><b>Rectangular rosette</b> (gauges a, b, c at 0°, 45°, 90°): ε<sub>x</sub> = ε<sub>a</sub>, ε<sub>y</sub> = ε<sub>c</sub>, γ<sub>xy</sub> = 2ε<sub>b</sub> − ε<sub>a</sub> − ε<sub>c</sub>. Principal strains follow the same circle construction, then σ<sub>1</sub> = E(ε₁ + νε₂)/(1 − ν²), σ<sub>2</sub> = E(ε₂ + νε₁)/(1 − ν²). Steel: E = 200 GPa, ν = 0.3.</p>`,
+  procedure: ["Set σ<sub>x</sub>, σ<sub>y</sub> and τ<sub>xy</sub>. Rotate the element and watch the point on Mohr's circle.", "Find the principal stresses, their angle and the maximum shear stress.", "Switch to the rosette. Record the three gauge readings and compute the principal stresses.", "Compare with the values the rosette's stress state should give."],
+  hidden: r => ({ sx: r.range(40, 120), sy: r.range(-40, 40), txy: r.range(-60, 60) }),
+  params: [{ id: "mode", label: "Mode", type: "seg", options: [["m", "Mohr's circle (your stresses)"], ["r", "Strain rosette (bracket)"]], value: "m" },
+    { id: "sx", label: "σ<sub>x</sub>", unit: "MPa", min: -150, max: 150, step: 5, value: 80 }, { id: "sy", label: "σ<sub>y</sub>", unit: "MPa", min: -150, max: 150, step: 5, value: -20 }, { id: "txy", label: "τ<sub>xy</sub>", unit: "MPa", min: -100, max: 100, step: 5, value: 40 }, { id: "th", label: "Element rotation θ", unit: "°", min: 0, max: 180, step: 1, value: 0 }],
+  st(S) { return S.p.mode === "m" ? [S.p.sx, S.p.sy, S.p.txy] : [S.h.sx, S.h.sy, S.h.txy]; },
+  compute(S) { const [sx, sy, t] = this.st(S), c = (sx + sy) / 2, R = Math.hypot((sx - sy) / 2, t), th = S.p.th * Math.PI / 180, s1 = c + R, s2 = c - R, tp = 0.5 * Math.atan2(2 * t, sx - sy) * 180 / Math.PI;
+    const E = 200e3, nu = 0.3, ex = (sx - nu * sy) / E, ey = (sy - nu * sx) / E, g = 2 * (1 + nu) / E * t, eb = (ex + ey) / 2 + g / 2;
+    S.res = { sx, sy, t, c, R, s1, s2, tp, tmax: R, sth: c + (sx - sy) / 2 * Math.cos(2 * th) + t * Math.sin(2 * th), tth: -(sx - sy) / 2 * Math.sin(2 * th) + t * Math.cos(2 * th), ea: ex * 1e6, eb: eb * 1e6, ec: ey * 1e6 }; },
+  draw(ctx, w, h, S) {
+    const D = VLab.draw, q = S.res, ex = w * 0.2, ey = h / 2, a = 36;
+    if (S.p.mode === "m") { const th = S.p.th * Math.PI / 180; ctx.save(); ctx.translate(ex, ey); ctx.rotate(-th); D.box(ctx, -a, -a, 2 * a, 2 * a, "#fde68a", "#92400e"); const ar = (v, x, y, dx, dy) => { if (Math.abs(v) < 0.5) return; const L = 10 + Math.min(30, Math.abs(v) / 4); if (v > 0) D.arrow(ctx, x, y, x + dx * L, y + dy * L, "#b91c1c", 2, 6); else D.arrow(ctx, x + dx * L, y + dy * L, x, y, "#2563eb", 2, 6); }; ar(q.sth, a, 0, 1, 0); ar(q.sth, -a, 0, -1, 0); const sy2 = q.c * 2 - q.sth; ar(sy2, 0, -a, 0, -1); ar(sy2, 0, a, 0, 1); if (Math.abs(q.tth) > 0.5) { const s = Math.sign(q.tth); D.arrow(ctx, a + 6, s * 20, a + 6, -s * 20, "#7c3aed", 1.8, 5); D.arrow(ctx, -a - 6, -s * 20, -a - 6, s * 20, "#7c3aed", 1.8, 5); } ctx.restore(); D.text(ctx, "θ = " + S.p.th + "°", ex, ey + a + 40, { align: "center", size: 12 }); }
+    else { D.box(ctx, ex - 60, ey - 40, 120, 80, "#cbd5e1", "#334155"); [[0, "a"], [45, "b"], [90, "c"]].forEach(([d, l]) => { const r = d * Math.PI / 180; ctx.save(); ctx.translate(ex, ey); ctx.rotate(-r); D.box(ctx, 8, -3, 30, 6, "#f59e0b", "#92400e"); D.text(ctx, l, 44, 0, { size: 11, bold: true }); ctx.restore(); }); D.text(ctx, "ε_a " + q.ea.toFixed(1) + " µε", ex - 60, ey + 60, { size: 12, bold: true }); D.text(ctx, "ε_b " + q.eb.toFixed(1) + " µε", ex - 60, ey + 78, { size: 12, bold: true }); D.text(ctx, "ε_c " + q.ec.toFixed(1) + " µε", ex - 60, ey + 96, { size: 12, bold: true }); }
+    const mx = w * 0.68, my = h / 2, sc = Math.min(w * 0.26, h * 0.42) / Math.max(1, Math.abs(q.c) + q.R); ctx.strokeStyle = "#9ca3af"; ctx.beginPath(); ctx.moveTo(mx - (Math.abs(q.c) + q.R) * sc - 10, my); ctx.lineTo(mx + (Math.abs(q.c) + q.R) * sc + 10, my); ctx.moveTo(mx, my - q.R * sc - 10); ctx.lineTo(mx, my + q.R * sc + 10); ctx.stroke();
+    ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mx + q.c * sc, my, q.R * sc, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
+    if (S.p.mode === "m") { const px = mx + q.sth * sc, py = my + q.tth * sc; D.link(ctx, mx + q.c * sc, my, px, py, "#dc2626", 2); ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill(); }
+    D.text(ctx, "σ₁", mx + q.s1 * sc + 4, my - 8, { size: 11 }); D.text(ctx, "σ₂", mx + q.s2 * sc - 16, my - 8, { size: 11 }); D.text(ctx, "Mohr's circle (τ down +)", mx, 14, { align: "center", size: 11 });
+  },
+  readouts: S => S.p.mode === "m" ? [["σ on rotated face", S.res.sth.toFixed(2), "MPa"], ["τ on rotated face", S.res.tth.toFixed(2), "MPa"], ["Centre / radius", S.res.c.toFixed(1) + " / " + S.res.R.toFixed(1), "MPa"]] : [["ε<sub>a</sub> (0°)", S.res.ea.toFixed(1), "µε"], ["ε<sub>b</sub> (45°)", S.res.eb.toFixed(1), "µε"], ["ε<sub>c</sub> (90°)", S.res.ec.toFixed(1), "µε"]],
+  record: { cols: ["mode", "σ<sub>x</sub>/ε<sub>a</sub>", "σ<sub>y</sub>/ε<sub>b</sub>", "τ/ε<sub>c</sub>"], dp: [null, 1, 1, 1], row: S => S.p.mode === "m" ? ["stress", S.res.sx, S.res.sy, S.res.t] : ["rosette", VLab.meas(S.res.ea, .5, .5), VLab.meas(S.res.eb, .5, .5), VLab.meas(S.res.ec, .5, .5)] },
+  checks: [{ label: "Major principal stress σ₁", unit: "MPa", answer: S => S.res.s1, tol: 1.5, abs: true }, { label: "Minor principal stress σ₂", unit: "MPa", answer: S => S.res.s2, tol: 1.5, abs: true }, { label: "Maximum in-plane shear stress", unit: "MPa", answer: S => S.res.tmax, tol: 1.5, abs: true }, { label: "Angle θ<sub>p</sub> of σ₁ from the x axis", unit: "°", answer: S => S.res.tp, tol: 1.5, abs: true }],
+  viva: [["What is a principal plane?", "A plane on which the shear stress is zero; the normal stress there is a maximum or minimum."],
+    ["Why does a rotation θ of the element appear as 2θ on Mohr's circle?", "The transformation equations depend on 2θ."],
+    ["Why can't stresses be measured directly?", "Gauges measure strain; stress follows from the material's E and ν."],
+    ["Why use three gauges?", "A plane strain state has three unknowns (ε<sub>x</sub>, ε<sub>y</sub>, γ<sub>xy</sub>)."]]
+});
+
+</script>
+</body></html>

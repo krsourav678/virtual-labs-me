@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PID Control of DC Motor Position — Control Systems and Mechatronics Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Control Systems and Mechatronics";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "pid-dc-motor", no: "3", title: "PID Control of DC Motor Position", unit: "Unit 2 · Controllers",
+  blurb: "Tune Kp, Ki and Kd on a DC servo motor. Watch the shaft track a step command, add a load disturbance, and see what each term does to overshoot, steady-state error and settling.",
+  aim: "To study the effect of <b>proportional</b>, <b>integral</b> and <b>derivative</b> actions on the position control of a DC servo motor, and to tune a PID controller to meet specifications.",
+  theory: `<div class="eq">Motor + load: θ(s)/V(s) = K<sub>m</sub>/(s(τ<sub>m</sub>s + 1)), &nbsp; controller u = K<sub>p</sub>e + K<sub>i</sub>∫e dt + K<sub>d</sub>de/dt</div>
+  <p>P reduces rise time but adds overshoot; I removes steady-state error (e.g. from a constant load torque) but can cause oscillation; D adds damping and reduces overshoot but amplifies noise. The actuator voltage is limited to ±24 V.</p>
+  <p>Specification: overshoot ≤ 10%, settling time (2%) ≤ 1 s, zero steady-state error under a constant load.</p>`,
+  procedure: ["Start with P only. Raise K<sub>p</sub> and observe faster response and more overshoot.", "Add the load torque and note the steady-state error. Add K<sub>i</sub> to remove it.", "Add K<sub>d</sub> to reduce overshoot.", "Find a set of gains that meets the specification."],
+  hidden: r => ({ Km: r.range(9, 12), tm: r.range(0.08, 0.14) }),
+  params: [{ id: "kp", label: "Kp", unit: "V/rad", min: 0, max: 60, step: 0.5, value: 8 }, { id: "ki", label: "Ki", unit: "V/(rad·s)", min: 0, max: 100, step: 1, value: 0 }, { id: "kd", label: "Kd", unit: "V·s/rad", min: 0, max: 5, step: 0.05, value: 0.2 }, { id: "ref", label: "Step command", unit: "°", min: 10, max: 180, step: 5, value: 90 }, { id: "load", label: "Load disturbance at t = 1.5 s", type: "check", value: true }],
+  sim(S) { const Km = S.h.Km, tm = S.h.tm, ref = S.p.ref * Math.PI / 180, dt = 0.0005, T = 3; let th = 0, w = 0, I = 0, ePrev = ref, out = []; for (let t = 0; t <= T; t += dt) { const e = ref - th; I += e * dt; const de = (e - ePrev) / dt; ePrev = e; let u = S.p.kp * e + S.p.ki * I + S.p.kd * de; u = Math.max(-24, Math.min(24, u)); const dist = S.p.load && t > 1.5 ? -3 : 0; const dw = (Km * (u + dist) - w) / tm; w += dw * dt; th += w * dt; if (Math.round(t / dt) % 10 === 0) out.push([t, th * 180 / Math.PI, u]); } return out; },
+  compute(S) { const y = this.sim(S), ref = S.p.ref, pre = y.filter(p => p[0] < 1.5), info = VLab.stepinfo(pre.map(p => [p[0], p[1]]), ref), ess = ref - y.at(-1)[1], essBefore = ref - pre.at(-1)[1]; S.res = { y, ...info, ess, essBefore, meets: info.Mp <= 10 && info.ts <= 1 && Math.abs(ess) < 0.5 }; },
+  speeds: [0.25, 1], speed: 0.25,
+  step(S, dt) { S.t = (S.t + dt) % 3; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, i = Math.min(q.y.length - 1, Math.round((S.t || 0) / 3 * (q.y.length - 1))), th = q.y[i][1] * Math.PI / 180, cx = w * 0.3, cy = h / 2, R = Math.min(w, h) * 0.3;
+    ctx.fillStyle = "#f1f5f9"; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.stroke(); const ref = S.p.ref * Math.PI / 180; ctx.setLineDash([5, 4]); D.link(ctx, cx, cy, cx + R * Math.cos(-ref), cy + R * Math.sin(-ref), "#16a34a", 2); ctx.setLineDash([]); D.link(ctx, cx, cy, cx + R * 0.9 * Math.cos(-th), cy + R * 0.9 * Math.sin(-th), "#dc2626", 6); D.pin(ctx, cx, cy, 6);
+    D.text(ctx, "t = " + (S.t || 0).toFixed(2) + " s", w * 0.62, 30, { size: 13, bold: true }); D.text(ctx, "θ = " + q.y[i][1].toFixed(1) + "°", w * 0.62, 56, { size: 16, bold: true, color: "#c2410c" }); D.text(ctx, q.meets ? "✓ meets the specification" : "does not meet the specification yet", w * 0.62, 86, { size: 12.5, bold: true, color: q.meets ? "#15803d" : "#7c2d12" }); },
+  canvasH: 220,
+  readouts: S => [["Overshoot", S.res.Mp.toFixed(1), "%"], ["Settling time (2%)", S.res.ts.toFixed(3), "s"], ["Error before load", S.res.essBefore.toFixed(2), "°"], ["Error at end (with load)", S.res.ess.toFixed(2), "°"]],
+  plots: [{ id: "y", title: "Position response", make: S => ({ xlabel: "t (s)", ylabel: "θ (°)", series: [{ name: "θ", pts: S.res.y.map(p => [p[0], p[1]]) }], hlines: [{ y: S.p.ref, label: "command" }] }) }, { id: "u", title: "Motor voltage (±24 V limit)", make: S => ({ xlabel: "t (s)", ylabel: "V", series: [{ name: "u", pts: S.res.y.map(p => [p[0], p[2]]) }] }) }],
+  record: { cols: ["Kp", "Ki", "Kd", "Mp (%)", "ts (s)", "e_ss (°)"], dp: [1, 0, 2, 1, 3, 2], row: S => [S.p.kp, S.p.ki, S.p.kd, S.res.Mp, S.res.ts, S.res.ess] },
+  checks: [{ label: "Steady-state error with P control only and the load applied (set Ki = 0)", unit: "°", answer: S => S.p.ki === 0 ? 3 / S.p.kp * 180 / Math.PI : NaN, tol: .05, unavailable: "set Ki = 0" }, { label: "Motor time constant τₘ (identify from an open-loop test or the response)", unit: "s", answer: S => S.h.tm, tol: .1 }],
+  viva: [["Why does a P-only position servo have zero error for a step without load?", "The motor itself integrates (type-1 plant), so no steady error remains."],
+    ["Why does a load torque leave an error with P control?", "A non-zero error is needed to produce the voltage that balances the load."],
+    ["What is integral wind-up?", "The integral term keeps growing while the actuator is saturated, causing large overshoot; anti-windup limits it."],
+    ["Why is derivative action filtered in practice?", "It amplifies high-frequency sensor noise."]]
+});
+
+</script>
+</body></html>

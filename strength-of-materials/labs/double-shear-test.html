@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Double Shear Test on a Rod — Strength of Materials Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Strength of Materials";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "double-shear-test", no: "14", title: "Double Shear Test on a Rod", unit: "Unit 1 · Material testing", std: true,
+  blurb: "Shear a round bar across two planes in a double-shear fixture on the UTM. Find the ultimate shear strength and compare it with the tensile strength.",
+  aim: "To determine the <b>ultimate shear strength</b> of mild steel, aluminium and brass rods in <b>double shear</b>.",
+  theory: `<div class="eq">τ<sub>u</sub> = P<sub>max</sub>/(2 × πd²/4)</div>
+  <p>In double shear the specimen is cut on two planes, so the sheared area is twice the cross-section. For ductile metals τ<sub>u</sub> ≈ 0.6–0.8 of the ultimate tensile strength. Rods: d = 10 mm.</p>`,
+  procedure: ["Measure the rod diameter and fit it in the double-shear fixture.", "Load slowly until the specimen shears. Record the maximum load.", "Compute τ<sub>u</sub> and its ratio to the tensile strength (given)."],
+  hidden: r => ({ k: r.range(0.94, 1.06) }),
+  params: [{ id: "m", label: "Material", type: "seg", options: [["ms", "Mild steel (UTS 420 MPa)"], ["al", "Aluminium (UTS 190)"], ["br", "Brass (UTS 340)"]], value: "ms", reset: true }],
+  speeds: [1, 3], speed: 3,
+  tu: { ms: 310, al: 120, br: 230 },
+  reset(S) { S.t = 0; S.x = 0; S.failed = false; S.Pmax = 0; },
+  compute(S) { if (S.x === undefined) this.reset(S); const tu = this.tu[S.p.m] * S.h.k, Pm = tu * 2 * Math.PI * 25 / 1000, x0 = 1.5, P = S.failed ? 0 : S.x < x0 ? Pm * (1 - (1 - S.x / x0) ** 2) * (S.x < 0.3 ? S.x / 0.3 * 0.8 : 1) : Pm * Math.max(0, 1 - (S.x - x0) * 0.8); S.res = { tu, Pm, P }; },
+  step(S, dt) { if (S.failed) return; S.x += 0.03 * dt; S.Pmax = Math.max(S.Pmax, S.res.P); if (S.x > 2.4) { S.failed = true; S.stop && S.stop(); } S.t += dt; },
+  draw(ctx, w, h, S) {
+    const D = VLab.draw, cx = w * 0.3, cy = h / 2, off = Math.min(S.x, 2.4) * 8;
+    D.box(ctx, cx - 90, cy - 40, 50, 80, "#334155"); D.box(ctx, cx + 40, cy - 40, 50, 80, "#334155"); D.box(ctx, cx - 38, cy - 40 + off, 76, 80, "#475569");
+    if (!S.failed) { ctx.fillStyle = "#94a3b8"; ctx.fillRect(cx - 100, cy - 8, 200, 16); } else { ctx.fillStyle = "#94a3b8"; ctx.fillRect(cx - 100, cy - 8, 60, 16); ctx.fillRect(cx + 40, cy - 8, 60, 16); ctx.fillRect(cx - 38, cy - 8 + off, 76, 16); }
+    D.arrow(ctx, cx, cy - 90 + off, cx, cy - 44 + off, "#b91c1c", 3);
+    const x = w * 0.6; D.text(ctx, "Load " + S.res.P.toFixed(2) + " kN", x, 34, { size: 18, bold: true, color: "#c2410c" }); D.text(ctx, "max pointer " + S.Pmax.toFixed(2) + " kN", x, 62, { size: 12 }); if (S.failed) D.text(ctx, "SHEARED on two planes", x, 92, { size: 13, bold: true, color: "#b91c1c" });
+  },
+  readouts: S => [["Load", S.res.P.toFixed(2), "kN"], ["Max load", S.Pmax.toFixed(2), "kN"], ["Rod diameter", "10.00", "mm"]],
+  record: { cols: ["material", "P<sub>max</sub> (kN)"], dp: [null, 2], row: S => S.failed ? [S.p.m, VLab.meas(S.Pmax, .05, .05)] : null },
+  checks: [{ label: "Ultimate shear strength", unit: "MPa", answer: S => S.res.tu, tol: .03 }, { label: "Ratio τ<sub>u</sub>/UTS", unit: "", answer: S => S.res.tu / { ms: 420, al: 190, br: 340 }[S.p.m], tol: .04 }],
+  viva: [["Why is the area doubled in double shear?", "The rod is cut on two planes, each carrying half the load."],
+    ["Where are rivets and pins in double shear?", "In butt joints with two cover plates, and in clevis (fork) pins."],
+    ["Why is the measured shear strength approximate?", "Bending and friction in the fixture add to pure shear."],
+    ["Why is shear strength lower than tensile strength?", "Ductile metals fail by slip on shear planes, which needs a lower stress."]]
+});
+
+</script>
+</body></html>

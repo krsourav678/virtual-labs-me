@@ -1,0 +1,73 @@
+:root{
+  --bg:#f6f7f9; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+  --accent:#c2410c; --accent2:#1d4ed8; --ok:#047857; --bad:#b91c1c; --soft:#fff7ed;
+  --r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent2)}
+header.top{background:linear-gradient(120deg,#7c2d12,#c2410c 60%,#ea580c);color:#fff;padding:14px 18px}
+header.top .crumb{font-size:12px;opacity:.85}
+header.top .crumb a{color:#fff}
+header.top h1{margin:4px 0 2px;font-size:22px;line-height:1.25}
+header.top .unit{font-size:13px;opacity:.9}
+.wrap{max-width:1180px;margin:0 auto;padding:14px}
+.student{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:14px;font-size:14px}
+.student input{padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;width:150px}
+.student .seedtag{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr);gap:0}.grid>div{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}}
+.grid>div{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px;color:#7c2d12;display:flex;align-items:center;gap:8px}
+.card h2 .n{background:var(--accent);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+details.card>summary{cursor:pointer;font-weight:600;color:#7c2d12;font-size:16px;list-style:none}
+details.card>summary::before{content:"▸ ";}
+details.card[open]>summary::before{content:"▾ ";}
+details.card[open]>summary{margin-bottom:8px}
+.eq{background:var(--soft);border-left:3px solid var(--accent);padding:8px 12px;margin:8px 0;font-family:"Cambria Math","STIX Two Math",Cambria,Georgia,serif;font-size:16px;overflow-x:auto;white-space:nowrap}
+.note{background:#eff6ff;border-left:3px solid var(--accent2);padding:8px 12px;margin:8px 0;font-size:14px}
+canvas{display:block;width:100%;touch-action:none}
+.app canvas{border-radius:8px;background:#fbfbfc;border:1px solid var(--line)}
+.ctrls{display:grid;grid-template-columns:1fr;gap:10px}
+.ctrl label{display:flex;justify-content:space-between;font-size:13.5px;gap:8px}
+.ctrl label b{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+.ctrl select{width:100%;padding:6px;border-radius:8px;border:1px solid #cbd5e1;font:inherit;background:#fff}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1;min-width:70px}
+button{font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+button.on{background:#7c2d12;border-color:#7c2d12;color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.readouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.ro{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.ro .k{font-size:11.5px;color:var(--muted)}
+.ro .v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.ro .v small{font-weight:400;color:var(--muted);font-size:12px}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.plotbox h3{margin:0 0 4px;font-size:14px;color:#374151}
+.tblwrap{overflow-x:auto}
+table.obs{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+table.obs th,table.obs td{border:1px solid var(--line);padding:5px 7px;text-align:center}
+table.obs th{background:#fff7ed;color:#7c2d12;font-weight:600}
+table.obs td.x{color:var(--bad);cursor:pointer;width:24px}
+.checks .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.checks .row .lbl{flex:1 1 240px;font-size:14px}
+.checks input{width:130px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+.verdict{font-size:13px;font-weight:600;min-width:120px}
+.verdict.ok{color:var(--ok)} .verdict.bad{color:var(--bad)}
+ol,ul{padding-left:20px;margin:6px 0}
+.viva details{border-bottom:1px dashed var(--line);padding:6px 0}
+.viva summary{cursor:pointer;font-weight:500}
+.viva p{margin:6px 0 4px;color:#374151}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;background:#ffedd5;color:#9a3412;margin-left:6px}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
+.hint{font-size:12.5px;color:var(--muted)}
+@media print{
+  header.top{background:#fff;color:#000;border-bottom:2px solid #000}
+  header.top .crumb,.btns,.student input,button{display:none!important}
+  .card{break-inside:avoid;border-color:#999}
+  details.card{display:block}
+}

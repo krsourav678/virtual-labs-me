@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Root Finding: Bisection, Newton–Raphson and Secant — Numerical Methods and FEA Virtual Lab</title>
+<link rel="stylesheet" href="../../assets/vlab.css">
+<script data-goatcounter="https://krsourav678.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head><body>
+<noscript>This virtual lab needs JavaScript.</noscript>
+<script>window.VLAB_SUBJECT = "Numerical Methods and FEA";</script>
+<script src="../../assets/vlab.js"></script>
+<script>
+VLab.lab({
+  id: "root-finding-methods", no: "1", title: "Root Finding: Bisection, Newton–Raphson and Secant", unit: "Unit 1 · Numerical methods",
+  blurb: "Solve engineering equations — the Colebrook friction factor, a beam's natural-frequency equation, a cubic — and watch each method's iterates. Compare how fast the error falls (linear vs quadratic convergence).",
+  aim: "To find the roots of nonlinear equations by the <b>bisection</b>, <b>Newton–Raphson</b> and <b>secant</b> methods, and to compare their <b>rates of convergence</b>.",
+  theory: `<div class="eq">Bisection: halve [a, b] keeping the sign change; error ∝ 2⁻ⁿ (linear)</div>
+  <div class="eq">Newton–Raphson: x<sub>n+1</sub> = x<sub>n</sub> − f(x<sub>n</sub>)/f′(x<sub>n</sub>); quadratic convergence near a simple root</div>
+  <div class="eq">Secant: x<sub>n+1</sub> = x<sub>n</sub> − f(x<sub>n</sub>)(x<sub>n</sub> − x<sub>n−1</sub>)/(f(x<sub>n</sub>) − f(x<sub>n−1</sub>)); order ≈ 1.618</div>
+  <p>Problems: (a) x³ − 2x − 5 = 0; (b) cantilever frequency equation cos x cosh x + 1 = 0 (first root 1.8751); (c) Colebrook 1/√f = −2 log(ε/3.7D + 2.51/(Re√f)), in x = 1/√f.</p>`,
+  procedure: ["Choose the equation and starting values.", "Press Step to perform one iteration of each method; read x and |f(x)|.", "Continue until |Δx| < 10⁻¹⁰. Count iterations for each method.", "Try a poor Newton starting point and see it diverge or jump to another root."],
+  params: [{ id: "eq", label: "Equation", type: "seg", options: [["c", "x³ − 2x − 5"], ["b", "cos x cosh x + 1"], ["f", "Colebrook (Re 10⁵, ε/D 0.001)"]], value: "c", reset: true }, { id: "x0", label: "Newton start / bisection left a", min: 0, max: 8, step: 0.05, value: 1, reset: true }, { id: "x1", label: "Secant 2nd point / bisection right b", min: 0.1, max: 10, step: 0.05, value: 3, reset: true }],
+  F: { c: [x => x ** 3 - 2 * x - 5, x => 3 * x * x - 2], b: [x => Math.cos(x) * Math.cosh(x) + 1, x => -Math.sin(x) * Math.cosh(x) + Math.cos(x) * Math.sinh(x)], f: [x => x + 2 * Math.log10(0.001 / 3.7 + 2.51 * x / 1e5), x => 1 + 2 * 2.51 / 1e5 / ((0.001 / 3.7 + 2.51 * x / 1e5) * Math.LN10)] },
+  reset(S) { const [f] = this.F[S.p.eq]; S.it = 0; S.bis = [S.p.x0, S.p.x1]; S.nr = S.p.x0; S.sec = [S.p.x0, S.p.x1]; S.hist = { bis: [], nr: [], sec: [] }; S.bisOK = f(S.p.x0) * f(S.p.x1) < 0; const bt = document.getElementById("rfStep"); if (bt) bt.onclick = () => this.doStep(S); },
+  compute(S) { if (!S.hist) this.reset(S); let r = this.F[S.p.eq][0], root = VLab.bisect ? null : null; const f = this.F[S.p.eq][0]; let lo = S.p.eq === "c" ? 2 : S.p.eq === "b" ? 1.5 : 2, hi = S.p.eq === "c" ? 3 : S.p.eq === "b" ? 2.5 : 12; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; (f(lo) * f(m) <= 0) ? hi = m : lo = m; } S.res = { root: (lo + hi) / 2 }; if (S.p.eq === "f") S.res.ff = 1 / S.res.root ** 2; },
+  doStep(S) { const [f, df] = this.F[S.p.eq]; S.it++; if (S.bisOK) { const [a, b] = S.bis, m = (a + b) / 2; S.bis = f(a) * f(m) <= 0 ? [a, m] : [m, b]; S.hist.bis.push([S.it, Math.abs((S.bis[0] + S.bis[1]) / 2 - S.res.root)]); } const d = df(S.nr); if (d && isFinite(S.nr)) S.nr = S.nr - f(S.nr) / d; S.hist.nr.push([S.it, Math.abs(S.nr - S.res.root)]); const [p, q] = S.sec, den = f(q) - f(p); if (den) S.sec = [q, q - f(q) * (q - p) / den]; S.hist.sec.push([S.it, Math.abs(S.sec[1] - S.res.root)]); S.update(); },
+  init(S) { },
+  extra: `<button class="btn" id="rfStep">Step (one iteration)</button>`,
+  draw(ctx, w, h, S) { const D = VLab.draw, f = this.F[S.p.eq][0]; if (!S.hist) return; const a = Math.min(S.p.x0, S.p.x1, S.res.root) - 0.5, b = Math.max(S.p.x0, S.p.x1, S.res.root) + 0.5, xs = VLab.linspace(a, b, 200), ys = xs.map(f).filter(isFinite), ym = Math.max(...ys.map(Math.abs)) || 1, X = x => 30 + (w - 60) * (x - a) / (b - a), Y = y => h / 2 - (h * 0.42) * y / ym; ctx.strokeStyle = "#cbd5e1"; ctx.beginPath(); ctx.moveTo(30, h / 2); ctx.lineTo(w - 30, h / 2); ctx.stroke(); ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath(); xs.forEach((x, i) => { const y = Math.max(-ym, Math.min(ym, f(x))); i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }); ctx.stroke(); ctx.lineWidth = 1;
+    const mk = (x, c, l, dy) => { if (!isFinite(x) || x < a || x > b) return; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X(x), h / 2, 5, 0, 7); ctx.fill(); D.text(ctx, l, X(x), h / 2 + dy, { align: "center", size: 10.5, color: c, bold: true }); }; if (S.bisOK) { ctx.fillStyle = "rgba(37,99,235,.15)"; ctx.fillRect(X(S.bis[0]), 10, X(S.bis[1]) - X(S.bis[0]), h - 20); } mk(S.nr, "#dc2626", "NR", -12); mk(S.sec[1], "#16a34a", "sec", 18); D.text(ctx, "iteration " + S.it + (S.bisOK ? "" : " (bisection: no sign change in [a, b])"), 34, 16, { size: 12, bold: true }); },
+  canvasH: 220,
+  readouts: S => [["Bisection midpoint", S.bisOK ? ((S.bis[0] + S.bis[1]) / 2).toFixed(12) : "—"], ["Newton–Raphson", isFinite(S.nr) ? S.nr.toFixed(12) : "diverged"], ["Secant", isFinite(S.sec[1]) ? S.sec[1].toFixed(12) : "diverged"]],
+  plots: [{ id: "e", title: "Absolute error vs iteration (log)", make: S => ({ xlabel: "iteration", ylabel: "|x − root|", logy: true, series: [{ name: "bisection", pts: S.hist.bis.filter(p => p[1] > 1e-16) }, { name: "Newton", pts: S.hist.nr.filter(p => p[1] > 1e-16 && isFinite(p[1])) }, { name: "secant", pts: S.hist.sec.filter(p => p[1] > 1e-16 && isFinite(p[1])) }] }) }],
+  record: { cols: ["iter", "bisection", "Newton", "secant"], dp: [0, 10, 10, 10], row: S => [S.it, S.bisOK ? (S.bis[0] + S.bis[1]) / 2 : NaN, S.nr, S.sec[1]] },
+  checks: [{ label: "Root (10 significant figures)", unit: "", answer: S => S.res.root, tol: 1e-9, abs: true }, { label: "Darcy friction factor from the Colebrook root (problem c)", unit: "", answer: S => (() => { let lo = 2, hi = 12; const f = S.cfg.F.f[0]; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; f(lo) * f(m) <= 0 ? hi = m : lo = m; } return 1 / lo ** 2; })(), tol: .001 }],
+  viva: [["When does Newton–Raphson fail?", "When f′ ≈ 0 near an iterate, at poor starting points, or near multiple roots (then convergence is only linear)."],
+    ["Why is bisection still used?", "It always converges once a sign change is bracketed; good for a safe start."],
+    ["Why is the secant method popular?", "It needs no derivative and converges superlinearly."],
+    ["How do you check a quadratic rate from your table?", "The number of correct digits roughly doubles each iteration."]]
+});
+
+</script>
+</body></html>

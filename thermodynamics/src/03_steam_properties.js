@@ -1,0 +1,41 @@
+VLab.lab({
+  id: "steam-properties", no: "3", title: "Properties of Steam: Heating Water at Constant Pressure (and Lab Steam Table)", unit: "Unit 1 · Properties of substances",
+  blurb: "Heat water in a piston–cylinder at fixed pressure: compressed liquid, wet steam, superheat on T–v and T–s diagrams. Doubles as the lab's steam-table calculator.",
+  aim: "To follow water through <b>compressed liquid, saturated mixture and superheated vapour</b> while it is heated at constant pressure, to read properties from the T–v and T–s diagrams, and to use the <b>lab steam table</b> (used by later experiments).",
+  theory: `<p>Water at 20 °C in a piston–cylinder is heated at constant pressure p (set by the piston weight). The temperature rises until saturation, stays at T<sub>sat</sub>(p) while the liquid boils, then rises again as superheated vapour.</p>
+  <div class="eq">In the wet region: x = (h − h<sub>f</sub>)/h<sub>fg</sub>, &nbsp; v = v<sub>f</sub> + x v<sub>fg</sub>, &nbsp; s = s<sub>f</sub> + x s<sub>fg</sub></div>
+  <div class="eq">Heat added at constant pressure: q = Δh</div>
+  <p class="note">Saturated properties here come from standard steam tables. Superheated properties come from a fitted model that agrees with the tables to within about 1%. The calculator below gives the values the other experiments check against.</p>`,
+  procedure: ["Choose a pressure and add heat in steps. Note where boiling starts and ends.", "Record T, v and x at several points. Mark them on the T–v diagram.", "Repeat at a higher pressure. The boiling plateau gets shorter and hotter.", "Use the calculator panel for any state you need later (enter p and T, or p and x)."],
+  params: [{ id: "lp", label: "Pressure p", min: 0, max: 4.3, step: 0.01, value: 2, fmt: v => VLab.fmt(Math.pow(10, v), 4), unit: "kPa" },
+    { id: "q", label: "Heat added from 20 °C liquid", unit: "kJ/kg", min: 0, max: 3600, step: 5, value: 1500 },
+    { id: "note", type: "note", html: "<b>Lab steam table:</b> use the fields under the apparatus." }],
+  compute(S) { const P = Math.pow(10, S.p.lp), st = VLab.steam, h0 = st.pt(P, 20).h, s = st.ph(P, h0 + S.p.q); S.res = { P, st: s, sat: st.satP(P) }; },
+  draw(ctx, w, h, S) {
+    const D = VLab.draw, r = S.res, st = r.st, cx = w * 0.22, bot = h - 30, cw = 90, wet = st.phase === "wet";
+    const fracV = Math.min(1, Math.log10(st.v / 0.001) / 5); const top = bot - 30 - fracV * (h - 100);
+    ctx.fillStyle = st.phase === "compressed liquid" ? "rgba(37,99,235,.6)" : st.phase === "superheated" ? "rgba(248,113,113,.4)" : "rgba(147,197,253,.5)"; ctx.fillRect(cx - cw / 2, top, cw, bot - top);
+    if (wet) { const lh = Math.max(3, (1 - st.x) * 40); ctx.fillStyle = "rgba(37,99,235,.7)"; ctx.fillRect(cx - cw / 2, bot - lh, cw, lh); for (let k = 0; k < 12; k++) { ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.arc(cx - cw / 2 + 8 + (k * 23) % (cw - 16), bot - lh * Math.random(), 2.5, 0, 7); ctx.fill(); } }
+    ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.strokeRect(cx - cw / 2, 20, cw, bot - 20); ctx.lineWidth = 1; D.box(ctx, cx - cw / 2, top - 12, cw, 12, "#475569"); D.box(ctx, cx - 20, top - 30, 40, 18, "#a16207");
+    D.flame(ctx, cx, bot + 22, 10, S.t || 0);
+    D.text(ctx, st.phase.toUpperCase(), cx, 12, { align: "center", size: 12, bold: true, color: "#c2410c" });
+    const x = w * 0.46; [["p", VLab.fmt(r.P, 4) + " kPa"], ["T", st.T.toFixed(2) + " °C"], ["T_sat(p)", r.sat.T.toFixed(2) + " °C"], ["x", wet ? st.x.toFixed(4) : "—"], ["v", VLab.fmt(st.v, 4) + " m³/kg"], ["h", st.h.toFixed(1) + " kJ/kg"], ["s", st.s.toFixed(4) + " kJ/kg·K"]].forEach(([k, v], i) => { D.text(ctx, k, x, 30 + i * 24, { size: 13, color: "#6b7280" }); D.text(ctx, v, x + 80, 30 + i * 24, { size: 13, bold: true }); });
+  },
+  speeds: [1], timeLabel: false, step(S, dt) { S.t += dt; },
+  readouts: S => [["Phase", S.res.st.phase], ["T", S.res.st.T.toFixed(2), "°C"], ["x", S.res.st.phase === "wet" ? S.res.st.x.toFixed(4) : "—"], ["v", VLab.fmt(S.res.st.v, 4), "m³/kg"], ["h", S.res.st.h.toFixed(1), "kJ/kg"], ["s", S.res.st.s.toFixed(4), "kJ/kg·K"]],
+  plots: [{ id: "tv", title: "T–v diagram", make(S) { const t = VLab.steam.table, P = S.res.P, st = VLab.steam, path = VLab.linspace(0, 3600, 120).map(q => { const s = st.ph(P, st.pt(P, 20).h + q); return [s.v, s.T]; }); return { xlabel: "v (m³/kg)", ylabel: "T (°C)", logx: true, xlim: [0.0008, 300], series: [{ name: "saturated liquid", color: "#1d4ed8", pts: t.map(r => [r[2], r[0]]) }, { name: "saturated vapour", color: "#dc2626", pts: t.map(r => [r[3], r[0]]) }, { name: "p = const", dash: true, color: "#6b7280", pts: path }], marks: [{ x: S.res.st.v, y: S.res.st.T, color: "#c2410c", label: "now" }] }; } },
+    { id: "ts", title: "T–s diagram", make(S) { const t = VLab.steam.table, P = S.res.P, st = VLab.steam, path = VLab.linspace(0, 3600, 120).map(q => { const s = st.ph(P, st.pt(P, 20).h + q); return [s.s, s.T]; }); return { xlabel: "s (kJ/kg·K)", ylabel: "T (°C)", series: [{ name: "sat. liquid", color: "#1d4ed8", pts: t.map(r => [r[6], r[0]]) }, { name: "sat. vapour", color: "#dc2626", pts: t.map(r => [r[6] + r[7], r[0]]) }, { name: "p = const", dash: true, color: "#6b7280", pts: path }], marks: [{ x: S.res.st.s, y: S.res.st.T, color: "#c2410c" }] }; } }],
+  extra: `<h2 style="margin-top:0;color:#7c2d12;font-size:16px">Lab steam table (calculator)</h2>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px">p <input id="cp" type="number" value="1000" style="width:110px;padding:6px;border:1px solid #cbd5e1;border-radius:8px"> kPa &nbsp; and &nbsp;
+  <select id="ck" style="padding:6px;border-radius:8px;border:1px solid #cbd5e1"><option value="T">T (°C)</option><option value="x">dryness x</option><option value="s">s (kJ/kg·K)</option><option value="h">h (kJ/kg)</option></select>
+  <input id="cv" type="number" value="300" style="width:110px;padding:6px;border:1px solid #cbd5e1;border-radius:8px"> <button class="pri" id="cgo">Look up</button></div>
+  <div id="cout" style="margin-top:10px;font-family:ui-monospace,monospace;font-size:13.5px"></div>
+`,
+  init(S) { const go = () => { const P = +document.getElementById('cp').value, k = document.getElementById('ck').value, v = +document.getElementById('cv').value, st = VLab.steam; let s; try { s = k === 'T' ? st.pt(P, v) : k === 'x' ? st.px(P, v) : k === 's' ? st.ps(P, v) : st.ph(P, v); } catch (e) { } const q = st.satP(P); document.getElementById('cout').innerHTML = s ? ('phase: ' + s.phase + '<br>T = ' + s.T.toFixed(2) + ' °C &nbsp; T_sat = ' + q.T.toFixed(2) + ' °C' + (s.phase === 'wet' ? ' &nbsp; x = ' + s.x.toFixed(4) : '') + '<br>v = ' + VLab.fmt(s.v, 5) + ' m³/kg &nbsp; h = ' + s.h.toFixed(2) + ' kJ/kg &nbsp; s = ' + s.s.toFixed(4) + ' kJ/kg·K<br><span style="color:#6b7280">sat: h_f ' + q.hf.toFixed(2) + ', h_fg ' + q.hfg.toFixed(2) + ', h_g ' + q.hg.toFixed(2) + ', s_f ' + q.sf.toFixed(4) + ', s_fg ' + q.sfg.toFixed(4) + ', v_f ' + q.vf.toFixed(6) + ', v_g ' + VLab.fmt(q.vg, 5) + '</span>') : 'out of range'; }; const b = document.getElementById('cgo'); if (b) { b.onclick = go; go(); } },
+  record: { cols: ["p (kPa)", "q (kJ/kg)", "T (°C)", "x", "v (m³/kg)"], dp: [1, 0, 2, 4, 5], row: S => [+S.res.P.toPrecision(4), S.p.q, S.res.st.T, S.res.st.phase === "wet" ? S.res.st.x : NaN, S.res.st.v] },
+  checks: [{ label: "Saturation temperature at the current pressure", unit: "°C", answer: S => S.res.sat.T, tol: .005 }, { label: "Heat needed to just evaporate all the water (from 20 °C)", unit: "kJ/kg", answer: S => S.res.sat.hg - VLab.steam.pt(S.res.P, 20).h, tol: .01 }],
+  viva: [["Why does temperature stay constant during boiling?", "The heat goes into breaking molecular bonds (latent heat) rather than raising the kinetic energy of the molecules."],
+    ["What happens at the critical point?", "Liquid and vapour become indistinguishable: h<sub>fg</sub> = 0 and v<sub>f</sub> = v<sub>g</sub> (374 °C, 22.06 MPa for water)."],
+    ["Why can't dryness fraction be found from p and T in the wet region?", "p and T are not independent there. One more property, such as v, h or s, is needed."],
+    ["Why does a pressure cooker cook faster?", "Higher pressure raises T<sub>sat</sub>, so the water boils at about 120 °C instead of 100 °C."]]
+});

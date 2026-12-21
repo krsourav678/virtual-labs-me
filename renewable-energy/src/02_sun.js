@@ -1,0 +1,28 @@
+VLab.lab({
+  id: "solar-geometry", no: "2", title: "Solar Geometry and Optimum Tilt of a Collector", unit: "Unit 1 · Solar energy",
+  blurb: "Track the sun across the sky for any latitude and day of the year. Find the declination, sunrise and day length, the angle of incidence on a tilted surface, and the tilt that collects the most energy.",
+  aim: "To compute the <b>position of the sun</b> (declination, hour angle, zenith and azimuth), the <b>angle of incidence</b> on a tilted surface, and to find the <b>optimum tilt</b> for a fixed collector.",
+  theory: `<div class="eq">Declination δ = 23.45° sin[360(284 + n)/365] &nbsp;&nbsp; Hour angle ω = 15°(solar time − 12)</div>
+  <div class="eq">cos θ<sub>z</sub> = sin φ sin δ + cos φ cos δ cos ω &nbsp;&nbsp; Sunset hour angle: cos ω<sub>s</sub> = −tan φ tan δ, day length = 2ω<sub>s</sub>/15 h</div>
+  <div class="eq">South-facing tilt β (northern hemisphere): cos θ = sin(φ − β) sin δ + cos(φ − β) cos δ cos ω</div>
+  <p>Beam radiation on the collector ∝ cos θ. A clear-sky model (beam ≈ 1000 × 0.7^(AM^0.678) W/m², AM = 1/cos θ<sub>z</sub>) is used to integrate over the day.</p>`,
+  procedure: ["Enter your latitude and the day number.", "Compute δ, sunrise hour angle and day length.", "At a chosen solar time, compute θ<sub>z</sub> and θ for the collector tilt.", "Find the tilt that maximises the daily beam energy; repeat for summer and winter."],
+  params: [{ id: "lat", label: "Latitude φ", unit: "°N", min: 8, max: 35, step: 0.5, value: 18 }, { id: "n", label: "Day of year n", min: 1, max: 365, step: 1, value: 355 }, { id: "beta", label: "Collector tilt β (facing south)", unit: "°", min: 0, max: 90, step: 1, value: 18 }, { id: "st", label: "Solar time", unit: "h", min: 5, max: 19, step: 0.25, value: 12 }],
+  geo(S, beta, st) { const r = Math.PI / 180, d = 23.45 * Math.sin(360 * (284 + S.p.n) / 365 * r) * r, phi = S.p.lat * r, w = 15 * (st - 12) * r, cz = Math.sin(phi) * Math.sin(d) + Math.cos(phi) * Math.cos(d) * Math.cos(w), ct = Math.sin(phi - beta * r) * Math.sin(d) + Math.cos(phi - beta * r) * Math.cos(d) * Math.cos(w); return { d, cz, ct }; },
+  daily(S, beta) { let E = 0; for (let st = 4; st <= 20; st += 0.05) { const g = this.geo(S, beta, st); if (g.cz <= 0.01 || g.ct <= 0) continue; const AM = 1 / g.cz, Ib = 1353 * Math.pow(0.7, Math.pow(AM, 0.678)); E += Ib * g.ct * 0.05; } return E / 1000; },
+  compute(S) { const g = this.geo(S, S.p.beta, S.p.st), phi = S.p.lat * Math.PI / 180, ws = Math.acos(Math.max(-1, Math.min(1, -Math.tan(phi) * Math.tan(g.d)))) * 180 / Math.PI; let best = 0, bE = 0; for (let b = 0; b <= 90; b += 0.5) { const E = this.daily(S, b); if (E > bE) { bE = E; best = b; } } S.res = { ...g, dec: g.d * 180 / Math.PI, ws, dl: 2 * ws / 15, thz: Math.acos(g.cz) * 180 / Math.PI, th: Math.acos(Math.max(-1, Math.min(1, g.ct))) * 180 / Math.PI, E: this.daily(S, S.p.beta), best, bE }; },
+  draw(ctx, w, h, S) { const D = VLab.draw, q = S.res, cx = w * 0.35, cy = h - 30, R = Math.min(w * 0.3, h - 50); ctx.fillStyle = "#dcfce7"; ctx.fillRect(0, cy, w, 30); ctx.strokeStyle = "#e5e7eb"; ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = "#f59e0b"; ctx.setLineDash([4, 4]); ctx.beginPath(); let first = true; for (let st = 4; st <= 20; st += 0.1) { const g = this.geo(S, 0, st); if (g.cz <= 0) continue; const alt = Math.asin(g.cz), x = cx + R * Math.cos(alt) * ((st - 12) / 6.5), y = cy - R * Math.sin(alt); first ? ctx.moveTo(x, y) : ctx.lineTo(x, y); first = false; } ctx.stroke(); ctx.setLineDash([]);
+    if (q.cz > 0) { const alt = Math.asin(q.cz), x = cx + R * Math.cos(alt) * ((S.p.st - 12) / 6.5), y = cy - R * Math.sin(alt); ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill(); }
+    const b = S.p.beta * Math.PI / 180; ctx.save(); ctx.translate(cx, cy); ctx.rotate(-b); D.box(ctx, -40, -6, 80, 6, "#1e3a8a"); ctx.restore(); D.text(ctx, "collector (tilt " + S.p.beta + "°)", cx, cy + 18, { align: "center", size: 10.5 });
+    D.text(ctx, q.cz > 0 ? "sun altitude " + (90 - q.thz).toFixed(1) + "°, incidence on collector " + q.th.toFixed(1) + "°" : "sun below the horizon", 10, 16, { size: 12.5, bold: true }); },
+  canvasH: 220,
+  readouts: S => [["Declination δ", S.res.dec.toFixed(2), "°"], ["Sunset hour angle", S.res.ws.toFixed(2), "°"], ["Day length", S.res.dl.toFixed(2), "h"], ["Zenith angle", S.res.thz.toFixed(2), "°"], ["Daily beam energy on collector", S.res.E.toFixed(2), "kWh/m²"]],
+  plots: [{ id: "t", title: "Daily beam energy vs tilt", make: S => ({ xlabel: "tilt (°)", ylabel: "kWh/m²·day", series: [{ name: "E", pts: VLab.linspace(0, 90, 46).map(b => [b, S.cfg.daily(S, b)]) }], vlines: [{ x: S.p.beta, label: "now" }] }) }],
+  record: { cols: ["φ", "n", "β", "E (kWh/m²)"], dp: [1, 0, 0, 2], row: S => [S.p.lat, S.p.n, S.p.beta, S.res.E] },
+  checks: [{ label: "Declination on this day", unit: "°", answer: S => S.res.dec, tol: .1, abs: true }, { label: "Day length", unit: "h", answer: S => S.res.dl, tol: .05, abs: true }, { label: "Angle of incidence on the collector at this time", unit: "°", answer: S => S.res.th, tol: .3, abs: true }, { label: "Optimum tilt for this day", unit: "°", answer: S => S.res.best, tol: 2, abs: true }],
+  viva: [["Why is the optimum winter tilt steeper than the latitude?", "The sun is low (negative declination), so a steeper surface faces it more directly."],
+    ["What tilt is a good year-round compromise?", "About equal to the latitude."],
+    ["What is the equation of time?", "The correction between clock time and solar time caused by Earth's elliptical orbit and axial tilt."],
+    ["Why does air mass reduce beam radiation?", "A longer path through the atmosphere scatters and absorbs more sunlight."]]
+});
