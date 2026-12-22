@@ -5,13 +5,18 @@ VLab.lab({
   theory: `<p>In a narrow tube, surface tension acting around the contact line supports a column of liquid. Balancing the vertical force with the weight of the column:</p>
   <div class="eq">2πrσ cos θ = ρ g πr² h &nbsp;⇒&nbsp; h = 2σ cos θ / (ρ g r)</div>
   <p>Water and ethanol wet clean glass (θ ≈ 0°), so they rise. Mercury does not wet it (θ ≈ 140°), so cos θ &lt; 0 and it is depressed. A plot of h against 1/r is a straight line with slope 2σ cos θ/(ρg).</p>
-  <p class="note">Heights are read with a travelling microscope (least count 0.05 mm). Tap water is usually slightly contaminated, so its σ is a little below the textbook 0.0728 N/m.</p>`,
+  <p class="note">Heights are read with a travelling microscope (least count 0.05 mm). Tap water is usually slightly contaminated, so its σ is a little below the textbook 0.0728 N/m.</p>
+  <p><b>Choices:</b> surface tension falls as the liquid warms (water by about 0.2% per °C). Greasy tubes are not wetted properly: the contact angle for water and ethanol rises to 35–50°, the rise drops, and σ calculated with θ = 0° comes out far too low. That is why the tubes are cleaned with chromic acid before the experiment.</p>`,
   procedure: ["Choose the liquid.", "Select each tube in turn and record the meniscus height relative to the free surface.", "Plot h against 1/r and fit a straight line through the origin.", "From the slope, compute σ."],
-  hidden: r => ({ s: { water: r.range(0.064, 0.0725), eth: r.range(0.0215, 0.0228), hg: r.range(0.465, 0.485) } }),
+  hidden: r => ({ s: { water: r.range(0.064, 0.0725), eth: r.range(0.0215, 0.0228), hg: r.range(0.465, 0.485) }, gth: r.range(35, 50) }),
+  sT(S) { return S.h.s[S.p.fl] * (1 - ({ water: 0.0021, eth: 0.0037, hg: 0.0004 })[S.p.fl] * (S.p.T - 20)); },
+  th(S) { const t0 = this.L[S.p.fl][1]; return S.p.cl === "g" && S.p.fl !== "hg" ? S.h.gth : t0; },
   params: [{ id: "fl", label: "Liquid", type: "seg", options: [["water", "Water"], ["eth", "Ethanol"], ["hg", "Mercury"]], value: "water" },
-    { id: "tube", label: "Tube under the microscope", type: "seg", options: [[0.25, "r 0.25"], [0.5, "0.5"], [0.75, "0.75"], [1, "1.0"], [1.5, "1.5 mm"]], value: 0.5 }],
+    { id: "tube", label: "Tube under the microscope", type: "seg", options: [[0.25, "r 0.25"], [0.5, "0.5"], [0.75, "0.75"], [1, "1.0"], [1.5, "1.5 mm"]], value: 0.5 },
+    { id: "T", label: "Liquid temperature", unit: "°C", min: 10, max: 60, step: 1, value: 20 },
+    { id: "cl", label: "Glass tubes", type: "seg", options: [["c", "Cleaned (chromic acid)"], ["g", "Greasy fingerprints"]], value: "c" }],
   L: { water: [998, 0], eth: [789, 0], hg: [13534, 140] },
-  hgt(S, rmm) { const [rho, th] = this.L[S.p.fl]; return 2 * S.h.s[S.p.fl] * Math.cos(th * Math.PI / 180) / (rho * 9.81 * rmm / 1000) * 1000; },
+  hgt(S, rmm) { const rho = this.L[S.p.fl][0], th = this.th(S); return 2 * this.sT(S) * Math.cos(th * Math.PI / 180) / (rho * 9.81 * rmm / 1000) * 1000; },
   compute(S) { S.res = { h: this.hgt(S, +S.p.tube) }; },
   draw(ctx, w, h, S) {
     const D = VLab.draw, base = h * 0.62, rs = [0.25, 0.5, 0.75, 1, 1.5], x0 = 50, dx = Math.min(70, (w - 120) / 5), sc = 2.2;
@@ -27,8 +32,9 @@ VLab.lab({
   },
   readouts: S => [["Tube radius", S.p.tube, "mm"], ["Meniscus height h", S.res.h.toFixed(2), "mm"], ["Liquid ρ", S.cfg.L[S.p.fl][0], "kg/m³"], ["Contact angle", S.cfg.L[S.p.fl][1], "°"]],
   plots: [{ id: "h", title: "h vs 1/r (your readings)", make(S) { const pts = S.rows.filter(r => r[0] === S.p.fl).map(r => [1 / r[1], r[2]]); return { xlabel: "1/r (1/mm)", ylabel: "h (mm)", series: [{ name: "readings", type: "scatter", pts }], y0zero: true }; } }],
-  record: { cols: ["liquid", "r (mm)", "h (mm)"], dp: [null, 2, 2], row: S => [S.p.fl, +S.p.tube, VLab.meas(S.res.h, 0.05, 0.05)] },
-  checks: [{ label: "Surface tension of the current liquid", unit: "N/m", answer: S => S.h.s[S.p.fl], tol: .05 }],
+  record: { cols: ["liquid", "r (mm)", "h (mm)", "condition"], dp: [null, 2, 2, null], row: S => [S.p.fl, +S.p.tube, VLab.meas(S.res.h, 0.05, 0.05), S.p.T + " °C " + (S.p.cl === "g" ? "greasy" : "clean")] },
+  checks: [{ label: "Apparent σ from your slope, assuming the textbook contact angle (0° or 140°)", unit: "N/m", answer: S => S.cfg.sT(S) * Math.cos(S.cfg.th(S) * Math.PI / 180) / Math.cos(S.cfg.L[S.p.fl][1] * Math.PI / 180), tol: .05 },
+    { label: "True surface tension of the current liquid at this temperature", unit: "N/m", answer: S => S.cfg.sT(S), tol: .05 }],
   viva: [["Why does mercury fall in a glass tube?", "Its cohesion exceeds its adhesion to glass, so θ &gt; 90° and cos θ is negative."],
     ["Why use several tube sizes?", "Fitting h against 1/r averages out reading errors and checks the 1/r law."],
     ["How does detergent affect capillary rise?", "It lowers σ, so the liquid rises less."],

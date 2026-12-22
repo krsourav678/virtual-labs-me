@@ -18,16 +18,19 @@ VLab.lab({
   <div class="eq">V<sub>i</sub> = Q/A<sub>i</sub> &nbsp;&nbsp; total head h<sub>t,i</sub> = h<sub>i</sub> + V<sub>i</sub>²/2g</div>
   <p>The duct is horizontal, with pressure tappings at six sections (table below); the throat is at E. The flow rate is measured by timing the collection of 3 L in the volumetric tank. A Pitot tube can be traversed to any section and reads the total head directly.</p>
   <div class="eq">d (mm): A 25.0 · B 13.9 · C 11.8 · D 10.7 · E 10.0 · F 25.0</div>
-  <p class="note">The converging part behaves almost ideally. In the diverging part the flow decelerates against rising pressure and loses energy to eddies, so the total head at F is lower than at A.</p>`,
+  <p class="note">The converging part behaves almost ideally. In the diverging part the flow decelerates against rising pressure and loses energy to eddies, so the total head at F is lower than at A.</p>
+  <p><b>Choices:</b> with a sudden expansion instead of a gradual diffuser, most of the throat kinetic energy is lost as eddies (K ≈ 0.85–0.95 instead of 0.12–0.22), so the total head at section F drops sharply — Bernoulli's "constant" is only constant without losses. An air bubble trapped in a piezometer tube makes that reading wrong; spot the odd point on your total-head line and bleed the tube.</p>`,
   procedure: ["Open the flow valve and wait for the levels to settle.", "Record the time to collect 3 L, the six piezometer readings and the Pitot reading at the chosen section.", "Compute Q, V and V²/2g at each section, then the total head h + V²/2g.", "Plot the static, dynamic and total heads along the duct. Repeat for two more flow rates."],
-  hidden: r => ({ kd: r.range(0.12, 0.22), H0: r.range(320, 345) }),
+  hidden: r => ({ kd: r.range(0.12, 0.22), H0: r.range(320, 345), kab: r.range(0.8, 0.95) }),
   params: [{ id: "Q", label: "Flow control valve (flow rate)", unit: "L/min", min: 3, max: 11, step: 0.1, value: 8 },
+    { id: "df", label: "Outlet section", type: "seg", options: [["g", "Gradual diffuser (14°)"], ["a", "Sudden expansion"]], value: "g" },
+    { id: "bb", label: "Piezometer tube 3", type: "seg", options: [["ok", "Bled (no air)"], ["air", "Air bubble trapped"]], value: "ok" },
     { id: "pit", label: "Pitot tube position", type: "seg", options: [[0, "A"], [1, "B"], [2, "C"], [3, "D"], [4, "E"], [5, "F"]], value: 4 }],
   init(S) { S.d = [25, 13.9, 11.8, 10.7, 10.0, 25]; S.xs = [0, 60, 69, 74, 81, 141]; },
   compute(S) {
     const Q = S.p.Q / 60000, g = 9.81, A = S.d.map(d => Math.PI * (d / 1000) ** 2 / 4), V = A.map(a => Q / a), dyn = V.map(v => v * v / (2 * g) * 1000);
-    const Ve = V[4], Vf = V[5], loss = S.h.kd * (Ve - Vf) ** 2 / (2 * g) * 1000, ht = dyn.map((_, i) => S.h.H0 - (i === 5 ? loss : i === 4 ? 0.02 * dyn[4] : 0.01 * i * dyn[i] / 5));
-    const hs = ht.map((t, i) => t - dyn[i]); S.res = { Q, V, dyn, ht, hs, tcol: 3e-3 / Q };
+    const Ve = V[4], Vf = V[5], loss = (S.p.df === "a" ? S.h.kab : S.h.kd) * (Ve - Vf) ** 2 / (2 * g) * 1000, ht = dyn.map((_, i) => S.h.H0 - (i === 5 ? loss : i === 4 ? 0.02 * dyn[4] : 0.01 * i * dyn[i] / 5));
+    const hs = ht.map((t, i) => t - dyn[i] - (i === 2 && S.p.bb === "air" ? 14 : 0)); S.res = { Q, V, dyn, ht, hs, tcol: 3e-3 / Q };
   },
   draw(ctx, w, h, S) {
     const D = VLab.draw, x0 = 40, x1 = w - 40, sx = (x1 - x0) / 141, base = h - 50, r = S.res, sc = (base - 50) / 360;

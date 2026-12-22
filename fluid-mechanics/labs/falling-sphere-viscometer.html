@@ -18,22 +18,28 @@ VLab.lab({
   <div class="eq">Wall correction (Faxén), k = d/D: &nbsp; V<sub>∞</sub> = V<sub>measured</sub> / (1 − 2.104k + 2.09k³ − 0.95k⁵)</div>
   <div class="eq">Validity: Re = ρ<sub>f</sub>V d/μ &lt; about 0.5</div>
   <p>The glass cylinder has an internal diameter D = 60 mm. The steel balls have ρ<sub>s</sub> = 7800 kg/m³. The two timing marks are 300 mm apart, and the upper mark is 100 mm below the free surface so that the ball has reached terminal velocity.</p>
-  <p class="note">Big balls fall fast, so Re grows and the walls slow them more. Both errors push your μ off. Use the smallest balls you can time accurately, and always apply the wall correction.</p>`,
+  <p class="note">Big balls fall fast, so Re grows and the walls slow them more. Both errors push your μ off. Use the smallest balls you can time accurately, and always apply the wall correction.</p>
+  <p><b>Choices:</b> ball material (steel, glass or aluminium) changes ρ<sub>s</sub> − ρ<sub>f</sub> and so the speed; liquid temperature changes μ strongly (glycerine roughly halves its viscosity every 7 °C, so record the temperature!); a narrow tube slows the ball through the wall effect, so a large d/D needs the Faxén correction V/V∞ = 1 − 2.104(d/D) + 2.09(d/D)³ − 0.95(d/D)⁵.</p>`,
   procedure: ["Choose the liquid and a ball diameter.", "Press Start to drop the ball. Watch it pass the two marks.", "When it has passed the lower mark, press <b>Record time</b>. The stopwatch includes your reaction-time error.", "Repeat 3 times per ball size and average. Use at least three ball sizes.", "Compute V, apply the wall correction, then find μ and check Re."],
   hidden: r => ({ mu: { gly: r.range(0.9, 1.4), castor: r.range(0.55, 0.9) } }),
+  BALL: { st: 7800, gl: 2500, al: 2700 },
+  muT(S) { return S.h.mu[S.p.fl] * Math.exp(-(S.p.fl === "gly" ? 0.105 : 0.075) * (S.p.T - 25)); },
   params: [{ id: "fl", label: "Liquid", type: "seg", options: [["gly", "Glycerine (ρ 1260)"], ["castor", "Castor oil (ρ 960)"]], value: "gly", reset: true },
-    { id: "d", label: "Ball diameter", type: "select", options: [[1.5, "1.5 mm"], [2, "2 mm"], [3, "3 mm"], [4, "4 mm"], [5, "5 mm"], [6, "6 mm"]], value: 3, reset: true }],
+    { id: "d", label: "Ball diameter", type: "select", options: [[1.5, "1.5 mm"], [2, "2 mm"], [3, "3 mm"], [4, "4 mm"], [5, "5 mm"], [6, "6 mm"]], value: 3, reset: true },
+    { id: "bm", label: "Ball material", type: "seg", options: [["st", "Steel (7800)"], ["gl", "Glass (2500)"], ["al", "Aluminium (2700)"]], value: "st", reset: true },
+    { id: "T", label: "Liquid temperature", unit: "°C", min: 15, max: 40, step: 1, value: 25, reset: true },
+    { id: "Dc", label: "Cylinder (tube) diameter", type: "seg", options: [["30", "30 mm"], ["60", "60 mm"], ["100", "100 mm"]], value: "60", reset: true }],
   speeds: [0.5, 1, 3], speed: 1,
   init(S) { S.Dc = 0.06; S.rs = 7800; S.top = 0.1; S.gap = 0.3; S.depth = 0.55; },
   reset(S) { S.t = 0; S.y = 0; S.v = 0; S.t1 = null; S.t2 = null; S.hist = []; },
   rho(S) { return S.p.fl === "gly" ? 1260 : 960; },
   compute(S) {
-    const d = +S.p.d / 1000, rf = this.rho(S), mu = S.h.mu[S.p.fl], k = d / S.Dc, g = 9.81;
+    S.Dc = +S.p.Dc / 1000; S.rs = this.BALL[S.p.bm]; const d = +S.p.d / 1000, rf = this.rho(S), mu = this.muT(S), k = d / S.Dc, g = 9.81;
     const Vs = (S.rs - rf) * g * d * d / (18 * mu);
     // Oseen-corrected terminal velocity: 3πμdV(1 + 3Re/16) = (ρs−ρf) g πd³/6
     const V = VLab.bisect(v => 3 * Math.PI * mu * d * v * (1 + 3 * rf * v * d / mu / 16) - (S.rs - rf) * g * Math.PI * d ** 3 / 6, 0, 5);
     const f = 1 - 2.104 * k + 2.09 * k ** 3 - 0.95 * k ** 5;
-    S.res = { Vs, Vinf: V, Vw: V * f, f, k, Re: rf * V * f * d / mu, tau: (S.rs * d * d) / (18 * mu) };
+    S.res = { Vs, Vinf: V, Vw: V * f, f, k, mu, Re: rf * V * f * d / mu, tau: (S.rs * d * d) / (18 * mu) };
   },
   step(S, dt) {
     const n = 20, h = dt / n;
@@ -59,10 +65,11 @@ VLab.lab({
   readouts: S => [["Ball d", S.p.d, "mm"], ["Liquid ρ", S.cfg.rho(S), "kg/m³"], ["Ball ρ", 7800, "kg/m³"], ["Depth fallen", (S.y * 1000).toFixed(0), "mm"]],
   plots: [{ id: "y", title: "Ball position vs time", make: S => ({ xlabel: "t (s)", ylabel: "depth (mm)", series: [{ name: "ball", pts: S.hist }], hlines: [{ y: 100, label: "A" }, { y: 400, label: "B" }] }) },
     { id: "v", title: "Your results: V against d² (Stokes ⇒ straight line)", make(S) { const pts = S.rows.filter(r => r[0] === S.p.fl).map(r => [r[1] ** 2, 300 / r[2]]); return { xlabel: "d² (mm²)", ylabel: "V (mm/s)", series: [{ name: "readings", type: "scatter", pts }] }; } }],
-  record: { cols: ["liquid", "d (mm)", "t<sub>AB</sub> (s)"], dp: [null, 1, 2], button: "Record time", note: "Available after the ball passes mark B.",
-    row: S => S.t2 === null ? null : [S.p.fl, +S.p.d, VLab.meas(S.t2 - S.t1, 0.07, 0.01)] },
+  record: { cols: ["liquid", "d (mm)", "t<sub>AB</sub> (s)", "ball / T / tube"], dp: [null, 1, 2, null], button: "Record time", note: "Available after the ball passes mark B.",
+    row: S => S.t2 === null ? null : [S.p.fl, +S.p.d, VLab.meas(S.t2 - S.t1, 0.07, 0.01), S.p.bm + " / " + S.p.T + " °C / Ø" + S.p.Dc] },
   checks: [{ label: "Terminal velocity for the current ball (corrected for the wall)", unit: "mm/s", answer: S => S.res.Vinf * 1000, tol: .06 },
-    { label: "Viscosity μ of your liquid", unit: "Pa·s", answer: S => S.h.mu[S.p.fl], tol: .08 },
+    { label: "Viscosity μ of your liquid at this temperature", unit: "Pa·s", answer: S => S.res.mu, tol: .08 },
+    { label: "Wall-correction factor V/V∞ (Faxén) for this ball and tube", unit: "", answer: S => S.res.f, tol: .02 },
     { label: "Reynolds number for the current ball", unit: "", answer: S => S.res.Re, tol: .12 }],
   checkNote: "μ is checked against the true viscosity of your sample at today's temperature.",
   viva: [["Why must the ball have reached terminal velocity before mark A?", "Only then is the net force zero, which is the balance Stokes' law assumes. The 100 mm lead-in gives it time to stop accelerating."],
