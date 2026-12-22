@@ -7,19 +7,26 @@ VLab.lab({
   <p>Use +F when the speed rises (friction opposes the sleeve lifting) and −F when it falls.</p>
   <p><b>Hartnell</b> (spring-loaded, bell-crank arms a (ball) and b (sleeve), spring stiffness s, initial force S₀ at the lowest position r₀, neglecting obliquity):</p>
   <div class="eq">2 m ω² r a = (S + Mg ± F) b, &nbsp; S = S₀ + s·x, &nbsp; x = (r − r₀) b/a</div>
-  <div class="eq">Sensitiveness = 2(N₂ − N₁)/(N₁ + N₂) over the working lift &nbsp;&nbsp; (smaller = more sensitive)</div>`,
+  <div class="eq">Sensitiveness = 2(N₂ − N₁)/(N₁ + N₂) over the working lift &nbsp;&nbsp; (smaller = more sensitive)</div>
+  <p><b>Choices:</b> in a Porter governor a heavier central load raises the operating speed (h = (g/ω²)(m + M)/m); heavier balls lower it. In a Hartnell governor a stiffer spring raises the speed at full lift and so the range of speed, making it less sensitive (more stable). A dry, sticky sleeve has more friction, so the rising and falling curves separate: the governor is insensitive over a wider speed band (the "dead zone").</p>`,
   procedure: ["Select a governor. Raise the speed slowly from zero and note the speed at which the sleeve starts to lift.", "Record the sleeve lift at intervals up to full lift. Then lower the speed and record again (friction gives a hysteresis loop).", "Plot lift against speed (and r against N) for rising and falling speed.", "Find the speed range and sensitiveness. Estimate the friction from the gap between the two curves."],
   hidden: r => ({ F: r.range(4, 9), s: r.range(9, 12) }),
   params: [{ id: "type", label: "Governor", type: "seg", options: [["watt", "Watt"], ["porter", "Porter"], ["hart", "Hartnell"]], value: "porter", reset: true },
-    { id: "N", label: "Spindle speed", unit: "rpm", min: 0, max: 600, step: 2, value: 200 }],
+    { id: "N", label: "Spindle speed", unit: "rpm", min: 0, max: 600, step: 2, value: 200 },
+    { id: "bm", label: "Each ball (fly-weight) mass", type: "seg", options: [["1", "1.0 kg"], ["1.5", "1.5 kg"], ["2", "2.0 kg"]], value: "1.5", reset: true },
+    { id: "sl", label: "Porter: central sleeve load", type: "seg", options: [["8", "8 kg"], ["12", "12 kg"], ["18", "18 kg"]], value: "12", reset: true },
+    { id: "sk", label: "Hartnell: spring", type: "seg", options: [["0.6", "Soft"], ["1", "Standard"], ["1.6", "Stiff"]], value: "1", reset: true },
+    { id: "fr", label: "Sleeve", type: "seg", options: [["l", "Lubricated"], ["d", "Dry / sticky"]], value: "l", reset: true }],
   init(S) { S.dirUp = true; S.lastN = 0; },
+  geo0: { l: 0.2, m: 1.5, M: 12, h0: 0.15, hmin: 0.09, a: 0.12, b: 0.08, r0: 0.1, rmax: 0.15, Mh: 5, S0: 250 },
   geo: { l: 0.2, m: 1.5, M: 12, h0: 0.15, hmin: 0.09, a: 0.12, b: 0.08, r0: 0.1, rmax: 0.15, Mh: 5, S0: 250 },
-  lift(S, N, up) { const G = this.geo, w = 2 * Math.PI * N / 60, g = 9.81, F = S.p.type === "watt" ? 1.5 : S.h.F, sgn = up ? 1 : -1;
+  setG(S) { this.geo = Object.assign({}, this.geo0, { m: +S.p.bm, M: +S.p.sl }); },
+  lift(S, N, up) { const G = this.geo, w = 2 * Math.PI * N / 60, g = 9.81, F = (S.p.type === "watt" ? 1.5 : S.h.F) * (S.p.fr === "d" ? 3 : 1), sgn = up ? 1 : -1;
     if (S.p.type !== "hart") { const M = S.p.type === "watt" ? 0 : G.M, h = w > 0 ? (g / (w * w)) * (G.m + M + sgn * F / g) / G.m : 1e9, hc = Math.max(G.hmin, Math.min(G.h0, h)); return { x: 2 * (G.h0 - hc), r: Math.sqrt(G.l ** 2 - hc ** 2), h: hc }; }
-    const s = S.h.s * 1000, f = r => 2 * G.m * w * w * r * G.a - G.b * (G.S0 + s * (G.b / G.a) * (r - G.r0) + G.Mh * g + sgn * F); let r;
+    const s = S.h.s * 1000 * +S.p.sk, f = r => 2 * G.m * w * w * r * G.a - G.b * (G.S0 + s * (G.b / G.a) * (r - G.r0) + G.Mh * g + sgn * F); let r;
     if (f(G.r0) <= 0) r = G.r0; else if (f(G.rmax) >= 0) r = G.rmax; else { const f0 = f(G.r0), f1 = f(G.rmax); r = G.r0 + (G.rmax - G.r0) * f0 / (f0 - f1); } return { x: (r - G.r0) * G.b / G.a, r }; },
   speedAt(S, x, up) { let lo = 1, hi = 2000; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (this.lift(S, mid, up).x < x) lo = mid; else hi = mid; } return (lo + hi) / 2; },
-  compute(S) { if (S.p.N !== S.lastN) { S.dirUp = S.p.N > S.lastN; S.lastN = S.p.N; } const q = this.lift(S, S.p.N, S.dirUp), xm = S.p.type === "hart" ? (this.geo.rmax - this.geo.r0) * this.geo.b / this.geo.a : 2 * (this.geo.h0 - this.geo.hmin);
+  compute(S) { this.setG(S); if (S.p.N !== S.lastN) { S.dirUp = S.p.N > S.lastN; S.lastN = S.p.N; } const q = this.lift(S, S.p.N, S.dirUp), xm = S.p.type === "hart" ? (this.geo.rmax - this.geo.r0) * this.geo.b / this.geo.a : 2 * (this.geo.h0 - this.geo.hmin);
     const N1 = this.speedAt(S, 1e-5, true), N2 = this.speedAt(S, xm - 1e-5, true); S.res = { ...q, xm, N1, N2, sens: 2 * (N2 - N1) / (N1 + N2) }; },
   draw(ctx, w, h, S) {
     const D = VLab.draw, q = S.res, G = this.geo, sc = 700 * Math.min(w / 640, h / 320) * 0.9, cx = w * 0.3, top = 24, ang = (S.t || 0) * S.p.N / 60 * 2 * Math.PI * 0.15, vis = 1;
@@ -33,7 +40,7 @@ VLab.lab({
   speeds: [1], timeLabel: false, step(S, dt) { S.t += dt; },
   readouts: S => [["Speed", S.p.N, "rpm"], ["Sleeve lift", (S.res.x * 1000).toFixed(1), "mm"], ["Ball radius", (S.res.r * 1000).toFixed(1), "mm"], ["Direction", S.dirUp ? "rising" : "falling"]],
   plots: [{ id: "c", title: "Characteristic: sleeve lift vs speed", make(S) { const Ns = VLab.linspace(1, 600, 300); return { xlabel: "N (rpm)", ylabel: "lift (mm)", series: [{ name: "your readings", type: "scatter", pts: S.rows.filter(r => r[0] === S.p.type).map(r => [r[1], r[3]]) }], vlines: [{ x: S.p.N, label: "now" }], xlim: [0, 600], ylim: [0, S.res.xm * 1000 * 1.1] }; } }],
-  record: { cols: ["governor", "N (rpm)", "direction", "lift (mm)"], dp: [null, 0, null, 1], row: S => [S.p.type, S.p.N, S.dirUp ? "up" : "down", VLab.meas(S.res.x * 1000, .2, .2)] },
+  record: { cols: ["governor", "N (rpm)", "direction", "lift (mm)", "set-up"], dp: [null, 0, null, 1, null], row: S => [S.p.type, S.p.N, S.dirUp ? "up" : "down", VLab.meas(S.res.x * 1000, .2, .2), "m" + S.p.bm + (S.p.type === "porter" ? " M" + S.p.sl : "") + (S.p.type === "hart" ? " spring×" + S.p.sk : "") + (S.p.fr === "d" ? " dry" : "")] },
   checks: [{ label: "Speed at which the sleeve starts to lift (rising)", unit: "rpm", answer: S => S.res.N1, tol: .03 }, { label: "Speed at full lift (rising)", unit: "rpm", answer: S => S.res.N2, tol: .03 }, { label: "Sensitiveness 2(N₂−N₁)/(N₁+N₂)", unit: "", answer: S => S.res.sens, tol: .1 }],
   checkNote: "Use the rising-speed readings for the range and sensitiveness.",
   viva: [["What is the difference between a governor and a flywheel?", "A flywheel limits speed fluctuation within a cycle; a governor controls the mean speed over many cycles by adjusting fuel supply to the load."],
