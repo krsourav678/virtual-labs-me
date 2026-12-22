@@ -5,14 +5,16 @@ VLab.lab({
   theory: `<div class="eq">MA = W/P, &nbsp; η = MA/VR, &nbsp; law of machine: P = mW + C</div>
   <div class="eq">Maximum MA = 1/m, &nbsp; maximum efficiency η<sub>max</sub> = 1/(m·VR)</div>
   <p>Velocity ratios: <b>screw jack</b> VR = 2πR/p (effort radius R, lead p); <b>differential wheel and axle</b> VR = 2D/(d₁ − d₂); <b>worm and worm wheel</b> VR = (D/d)·T (effort wheel D, load drum d, T teeth on worm wheel, single-start worm); <b>Weston differential pulley</b> VR = 2D/(D − d).</p>
-  <p>A machine is <b>self-locking</b> (non-reversible) if η &lt; 50%.</p>`,
+  <p>A machine is <b>self-locking</b> (non-reversible) if η &lt; 50%.</p>
+  <p><b>Lubrication:</b> a dry or rusty machine needs more effort for the same load: both the slope m and the intercept C of the law of the machine increase, so the efficiency falls. A machine whose efficiency is below 50% is <b>self-locking</b> — the load will not run back down when the effort is removed (a useful property of screw jacks and worm gears).</p>`,
   procedure: ["Choose a machine and note its dimensions. Compute VR.", "Hang a load W. Increase the effort P until the load just rises steadily. Record P.", "Repeat for 5–6 loads. Plot P against W and find m and C.", "Plot η against W. Find η<sub>max</sub> and decide whether the machine is self-locking."],
   hidden: r => ({ m: { sj: r.range(1.1, 1.4), dwa: r.range(1.25, 1.5), ww: r.range(2.2, 2.8), wp: r.range(1.5, 1.8) }, C: { sj: r.range(2, 4), dwa: r.range(3, 6), ww: r.range(2, 4), wp: r.range(4, 8) } }),
   params: [{ id: "mc", label: "Machine", type: "select", options: [["sj", "Simple screw jack (R = 150 mm, p = 6 mm)"], ["dwa", "Differential wheel and axle (D = 200, d₁ = 60, d₂ = 40 mm)"], ["ww", "Worm and worm wheel (D = 150, d = 60 mm, T = 30)"], ["wp", "Weston differential pulley (D = 120, d = 100 mm)"]], value: "dwa", reset: true },
+    { id: "lu", label: "Lubrication", type: "seg", options: [["o", "Oiled"], ["d", "Dry / rusty"]], value: "o", reset: true },
     { id: "W", label: "Load W", unit: "N", min: 20, max: 300, step: 10, value: 100 }, { id: "P", label: "Effort applied P", unit: "N", min: 0, max: 60, step: 0.1, value: 10 }],
   VR: { sj: 2 * Math.PI * 150 / 6, dwa: 2 * 200 / (60 - 40), ww: 150 / 60 * 30, wp: 2 * 120 / 20 },
   reset(S) { S.t = 0; S.lift = 0; },
-  compute(S) { if (S.lift === undefined) this.reset(S); const vr = this.VR[S.p.mc], m = S.h.m[S.p.mc] / vr, C = S.h.C[S.p.mc], Preq = m * S.p.W + C; S.res = { vr, m, C, Preq, up: S.p.P >= Preq, eta: S.p.W / (Preq * vr), emax: 1 / (m * vr) }; },
+  compute(S) { if (S.lift === undefined) this.reset(S); const dry = S.p.lu === "d", vr = this.VR[S.p.mc], m = S.h.m[S.p.mc] * (dry ? 1.3 : 1) / vr, C = S.h.C[S.p.mc] * (dry ? 1.6 : 1), Preq = m * S.p.W + C; S.res = { vr, m, C, Preq, up: S.p.P >= Preq, eta: S.p.W / (Preq * vr), emax: 1 / (m * vr) }; },
   step(S, dt) { S.t += dt; if (S.res.up) S.lift = Math.min(1, S.lift + dt * 0.1); },
   draw(ctx, w, h, S) {
     const D = VLab.draw, q = S.res, cx = w * 0.32, cy = 70, ang = S.lift * 20;
@@ -24,7 +26,7 @@ VLab.lab({
   },
   readouts: S => [["Load", S.p.W, "N"], ["Effort", S.p.P.toFixed(1), "N"], ["Load", S.res.up ? "rising" : "stationary"]],
   plots: [{ id: "l", title: "Effort vs load (your readings)", make(S) { const pts = S.rows.filter(r => r[0] === S.p.mc).map(r => [r[1], r[2]]); const f = pts.length > 1 ? VLab.linfit(pts.map(p => p[0]), pts.map(p => p[1])) : null; return { xlabel: "W (N)", ylabel: "P (N)", xlim: [0, 320], y0zero: true, series: [{ name: "readings", type: "scatter", pts }, f ? { name: "P = " + f.m.toFixed(4) + "W + " + f.c.toFixed(2), dash: true, pts: [[0, f.c], [320, f.c + 320 * f.m]] } : null] }; } }],
-  record: { cols: ["machine", "W (N)", "P (N)"], dp: [null, 0, 1], row: S => S.res.up ? [S.p.mc, S.p.W, S.p.P] : null, note: "Record only when the load is rising: find the smallest effort that lifts it." },
+  record: { cols: ["machine", "W (N)", "P (N)", "lubrication"], dp: [null, 0, 1, null], row: S => S.res.up ? [S.p.mc, S.p.W, S.p.P, S.p.lu === "d" ? "dry" : "oiled"] : null, note: "Record only when the load is rising: find the smallest effort that lifts it." },
   checks: [{ label: "Velocity ratio", unit: "", answer: S => S.res.vr, tol: .01 }, { label: "Law of machine: m", unit: "", answer: S => S.res.m, tol: .05 }, { label: "Law of machine: C", unit: "N", answer: S => S.res.C, tol: .15 }, { label: "Maximum efficiency", unit: "%", answer: S => 100 * S.res.emax, tol: 3, abs: true }],
   viva: [["What is the law of a machine?", "The linear relation P = mW + C between effort and load; C is the effort needed to overcome friction with no load."],
     ["Why does efficiency increase with load?", "The constant friction term C becomes a smaller fraction of the total effort."],

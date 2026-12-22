@@ -4,11 +4,13 @@ VLab.lab({
   aim: "To verify <b>Lami's theorem</b> for three concurrent forces in equilibrium, using a vertical board with two pulleys.",
   theory: `<p>A knot carries a weight W and is held by strings over two pulleys carrying weights P and Q. In equilibrium, each force is proportional to the sine of the angle between the other two:</p>
   <div class="eq">P / sin α = Q / sin β = W / sin γ</div>
-  <p>α is the angle between Q and W, β between P and W, and γ between P and Q. The equilibrium position is set by the weights: cos θ<sub>P</sub> = (W² + P² − Q²)/(2WP), where θ<sub>P</sub> is P's angle from the upward vertical.</p>`,
+  <p>α is the angle between Q and W, β between P and W, and γ between P and Q. The equilibrium position is set by the weights: cos θ<sub>P</sub> = (W² + P² − Q²)/(2WP), where θ<sub>P</sub> is P's angle from the upward vertical.</p>
+  <p><b>Pulley friction:</b> a sticky pulley transmits a string tension a few percent above or below the hanging weight, so the measured angles differ from the frictionless theory. Tap the board gently before reading, and compare your measured γ with the calculated one.</p>`,
   procedure: ["Hang weights P, Q and W. Let the system settle, then displace the knot slightly and let it settle again.", "Mark the three strings on the drawing sheet and measure the angles between them with a protractor.", "Compute P/sin α, Q/sin β and W/sin γ and compare.", "Repeat with three different sets of weights."],
-  hidden: r => ({ err: r.range(-0.6, 0.6) }),
-  params: [{ id: "P", label: "P (left pulley)", unit: "N", min: 5, max: 40, step: 1, value: 20 }, { id: "Q", label: "Q (right pulley)", unit: "N", min: 5, max: 40, step: 1, value: 25 }, { id: "W", label: "W (hanging)", unit: "N", min: 5, max: 50, step: 1, value: 30 }],
-  compute(S) { const { P, Q, W } = S.p, ok = P + Q > W && P + W > Q && Q + W > P; if (!ok) { S.res = { ok }; return; }
+  hidden: r => ({ err: r.range(-0.6, 0.6), sp: r.pick([-1, 1]), sq: r.pick([-1, 1]) }),
+  params: [{ id: "P", label: "P (left pulley)", unit: "N", min: 5, max: 40, step: 1, value: 20 }, { id: "Q", label: "Q (right pulley)", unit: "N", min: 5, max: 40, step: 1, value: 25 }, { id: "W", label: "W (hanging)", unit: "N", min: 5, max: 50, step: 1, value: 30 },
+    { id: "pl", label: "Pulleys", type: "seg", options: [["g", "Free-running"], ["s", "Sticky"]], value: "g" }],
+  compute(S) { const f = S.p.pl === "s" ? 0.06 : 0, P = S.p.P * (1 + f * S.h.sp), Q = S.p.Q * (1 + f * S.h.sq), W = S.p.W, ok = P + Q > W && P + W > Q && Q + W > P; if (!ok) { S.res = { ok }; return; }
     const tP = Math.acos((W * W + P * P - Q * Q) / (2 * W * P)), tQ = Math.acos((W * W + Q * Q - P * P) / (2 * W * Q)), d = 180 / Math.PI, gam = (tP + tQ) * d, al = 180 - tQ * d, be = 180 - tP * d;
     S.res = { ok, tP, tQ, al, be, gam }; },
   draw(ctx, w, h, S) {
@@ -23,8 +25,8 @@ VLab.lab({
     if (kyy > h - 70) D.text(ctx, "(drawing compressed vertically)", w - 20, h - 20, { align: "right", size: 10, color: "#6b7280" });
   },
   readouts: S => S.res.ok ? [["Protractor: angle between P and Q (γ)", (S.res.gam + S.h.err).toFixed(1), "°"], ["Angle between Q and W (α)", (S.res.al - S.h.err / 2).toFixed(1), "°"], ["Angle between P and W (β)", (S.res.be - S.h.err / 2).toFixed(1), "°"]] : [["Status", "no equilibrium"]],
-  record: { cols: ["P (N)", "Q (N)", "W (N)", "α (°)", "β (°)", "γ (°)"], dp: [0, 0, 0, 1, 1, 1], row: S => S.res.ok ? [S.p.P, S.p.Q, S.p.W, VLab.meas(S.res.al, .3, .5), VLab.meas(S.res.be, .3, .5), VLab.meas(S.res.gam, .3, .5)] : null },
-  checks: [{ label: "Angle γ between P and Q (theory)", unit: "°", answer: S => S.res.ok ? S.res.gam : NaN, tol: 1, abs: true }, { label: "Lami ratio W / sin γ", unit: "N", answer: S => S.res.ok ? S.p.W / Math.sin(S.res.gam * Math.PI / 180) : NaN, tol: .02 }],
+  record: { cols: ["P (N)", "Q (N)", "W (N)", "α (°)", "β (°)", "γ (°)", "pulleys"], dp: [0, 0, 0, 1, 1, 1, null], row: S => S.res.ok ? [S.p.P, S.p.Q, S.p.W, VLab.meas(S.res.al, .3, .5), VLab.meas(S.res.be, .3, .5), VLab.meas(S.res.gam, .3, .5), S.p.pl === "s" ? "sticky" : "free"] : null },
+  checks: [{ label: "Angle γ between P and Q (theory, frictionless)", unit: "°", answer: S => { const { P, Q, W } = S.p; if (!(P + Q > W && P + W > Q && Q + W > P)) return NaN; return (Math.acos((W * W + P * P - Q * Q) / (2 * W * P)) + Math.acos((W * W + Q * Q - P * P) / (2 * W * Q))) * 180 / Math.PI; }, tol: 1, abs: true }, { label: "Lami ratio W / sin γ", unit: "N", answer: S => S.res.ok ? S.p.W / Math.sin(S.res.gam * Math.PI / 180) : NaN, tol: .02 }],
   viva: [["State Lami's theorem.", "If three concurrent coplanar forces keep a body in equilibrium, each is proportional to the sine of the angle between the other two."],
     ["When does Lami's theorem not apply?", "To more than three forces, or to forces that are not concurrent."],
     ["Why must the weights satisfy a triangle inequality?", "The three forces must form a closed triangle of forces."],
